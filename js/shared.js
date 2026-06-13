@@ -602,7 +602,6 @@
         let subExpiry = 0;
         let generatedOTP = '';
         let confirmationResult = null;
-        let selectedPkg = { amount: 10, price: 10 };
         let activeGameType = 'chess';
         let socket = null;
         let playerNickname = 'Player';

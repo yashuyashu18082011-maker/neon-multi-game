@@ -127,6 +127,7 @@
             </div>
             <div class="profile-buttons" style="grid-template-columns: 1fr;">
                 <button class="profile-btn profile-btn-manage" onclick="window.location.href='pages/profile.html'">View Profile & Rewards</button>
+                <button class="profile-btn profile-btn-spin" id="lobbySpinBtn" onclick="openSpinModal()">Daily Spin</button>
                 <button class="profile-btn profile-btn-logout" onclick="logout()">Logout</button>
             </div>
         </div>
@@ -157,6 +158,20 @@
                 <div class="game-fee">1 / 2 Credits</div>
             </div>
         </div>
+        
+        <!-- Premium Lobby Footer -->
+        <footer class="lobby-footer" style="width: 100%; margin-top: 40px; padding: 20px 0; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 10;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 20px;">🎮</span>
+                <span class="logo-text" style="font-size: 20px; font-weight: 800; letter-spacing: 1px; background: linear-gradient(135deg, #00ff87, #60efff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;">CYBER ARENA</span>
+            </div>
+            <div class="footer-links" style="display: flex; gap: 20px; font-size: 13px;">
+                <a href="#" class="footer-link" onclick="openFooterModal('tc'); return false;" style="color: #8a8ab0; text-decoration: none; transition: color 0.3s;">Terms &amp; Conditions</a>
+                <a href="#" class="footer-link" onclick="openFooterModal('help'); return false;" style="color: #8a8ab0; text-decoration: none; transition: color 0.3s;">Help &amp; FAQ</a>
+                <a href="#" class="footer-link" onclick="openFooterModal('info'); return false;" style="color: #8a8ab0; text-decoration: none; transition: color 0.3s;">Information</a>
+            </div>
+            <div style="color: rgba(255, 255, 255, 0.3); font-size: 11px; margin-top: 4px;">&copy; 2026 Cyber Arena Games. All rights reserved.</div>
+        </footer>
     </div>
 
     <!-- Game Mode Choice Modal -->
@@ -191,6 +206,38 @@
 
                 <button class="pay-cancel" onclick="showModeStep(1)" style="border-radius: 40px;">← Back</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Daily Lucky Spin Modal -->
+    <div id="dailySpinModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(3, 3, 8, 0.95); backdrop-filter: blur(12px); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 280;">
+        <div class="payment-container glass-panel" style="width: 420px; padding: 30px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
+            <h2 style="color: white; margin-bottom: 5px; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 0.5px;">DAILY SPIN</h2>
+            <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Spin the neon wheel daily to win free credits or play passes!</p>
+            
+            <div style="position: relative; width: min(75vw, 280px); height: min(75vw, 280px); margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
+                <div style="position: absolute; top: -10px; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 25px solid #ff007f; filter: drop-shadow(0 0 8px #ff007f); z-index: 10;"></div>
+                <canvas id="spinWheelCanvas" width="280" height="280" style="width: min(75vw, 280px); height: min(75vw, 280px); filter: drop-shadow(0 0 15px rgba(96, 239, 255, 0.25));"></canvas>
+            </div>
+
+            <button id="spinWheelBtn" class="pay-btn" style="margin-top: 5px;" onclick="spinWheel()">SPIN NOW</button>
+            <div id="spinCooldownMsg" style="display: none; color: #ff007f; font-weight: bold; font-size: 14px; margin-top: 15px; letter-spacing: 0.5px;">Next spin in 24h 00m</div>
+            
+            <button class="btn-secondary" style="width: auto; padding: 6px 14px; font-size: 11px; border-radius: 20px; border-color: rgba(255,255,255,0.08); margin-top: 15px;" onclick="devResetSpinCooldown()">⚡ Reset Cooldown (Dev)</button>
+            <button class="pay-cancel" onclick="closeSpinModal()" style="border-radius: 40px; margin-top: 15px; width: 100%;">Close</button>
+        </div>
+    </div>
+
+    <!-- Footer Interactive Modal -->
+    <div id="footerModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(3, 3, 8, 0.95); backdrop-filter: blur(12px); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 300;">
+        <div class="payment-container glass-panel" style="width: 500px; max-width: 90%; max-height: 80vh; overflow-y: auto; padding: 35px; text-align: left; position: relative;">
+            <h2 id="footerModalTitle" style="color: white; margin-bottom: 15px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">MODAL TITLE</h2>
+            
+            <div id="footerModalContent" style="color: #8a8ab0; font-size: 13.5px; line-height: 1.6; margin-bottom: 25px; max-height: 45vh; overflow-y: auto; padding-right: 8px;">
+                <!-- Content will be injected dynamically -->
+            </div>
+            
+            <button class="pay-cancel" onclick="closeFooterModal()" style="border-radius: 40px; width: 100%; margin-top: 0;">Close</button>
         </div>
     </div>
 
@@ -248,6 +295,54 @@
             localStorage.setItem('activeGameMode', 'ai');
             localStorage.setItem('activeGameType', gameType);
             window.location.href = `pages/${gameType}.html`;
+        }
+
+        const footerModalData = {
+            tc: {
+                title: "Terms & Conditions",
+                content: `
+                    <p style="margin-bottom:12px;"><strong>1. Acceptance of Terms</strong><br>By accessing and playing in the Cyber Arena, you agree to comply with and be bound by these Terms and Conditions. If you do not agree, please do not use the platform.</p>
+                    <p style="margin-bottom:12px;"><strong>2. Account Security</strong><br>You are responsible for keeping your login credentials confidential. Only one account is permitted per player. Multi-accounting is strictly prohibited and subject to account suspension.</p>
+                    <p style="margin-bottom:12px;"><strong>3. Credits &amp; Purchases</strong><br>Credits are virtual tournament entry tokens. Purchase of credits requires scanning the official UPI QR code and submitting the UTR transaction number. Verification is done manually by administrators and may take up to 24 hours. Credits carry no cash value outside the platform and are non-refundable.</p>
+                    <p style="margin-bottom:12px;"><strong>4. Fair Play &amp; Conduct</strong><br>We maintain a zero-tolerance policy towards cheating. The use of chess engines, AI solvers, bots, hacks, or exploitation of bugs will result in a permanent ban and forfeiture of all accumulated balance.</p>
+                `
+            },
+            help: {
+                title: "Help & FAQ",
+                content: `
+                    <p style="margin-bottom:12px;"><strong>🎮 How to Play the Games:</strong></p>
+                    <p style="margin-bottom:8px;"><strong>♟️ Chess Neon</strong><br>Standard chess rules apply. Drag and drop pieces on the canvas board. You can play local pass-and-play with a friend or practice against our adaptive Cyber AI. Defeating the AI earns you game credits!</p>
+                    <p style="margin-bottom:8px;"><strong>🎲 Ludo Royale</strong><br>Race all 4 of your tokens home. Roll a 6 to release a token from the yard. Take turns on the same device (2-4 players) or challenge the AI.</p>
+                    <p style="margin-bottom:12px;"><strong>🔴 Cyber Carrom</strong><br>Pawn-pocketing physics arena. Slide the position slider, adjust the angle slider, select strike power, and hit space/enter to shoot. Or use drag-and-aim directly on the screen.</p>
+                    <p style="margin-bottom:12px;"><strong>❓ Frequently Asked Questions:</strong></p>
+                    <p style="margin-bottom:8px;"><strong>Q: Why hasn't my credit balance updated?</strong><br>A: Credits bought via UPI QR code are verified manually by our admin team. Please allow up to 24 hours for approval. Your balance will flash green and update automatically once approved.</p>
+                    <p style="margin-bottom:8px;"><strong>Q: What is the Play Pass?</strong><br>A: Play Pass grants you unlimited free entries to all AI and local game arenas without consuming your credit balance. It can be purchased in the profile page.</p>
+                `
+            },
+            info: {
+                title: "Platform Information",
+                content: `
+                    <p style="margin-bottom:12px;"><strong>🤖 Welcome to Cyber Arena</strong><br>Cyber Arena is an immersive, high-fidelity web arcade featuring classic strategy board games redesigned with a premium dark cybernetic synthwave aesthetic.</p>
+                    <p style="margin-bottom:12px;"><strong>🛠️ Technology Stack</strong><br>Built from scratch using modern web standards including HTML5 Canvas, Vanilla CSS3, custom Web Audio API synthesizer, and Google Firebase Firestore for real-time transactions.</p>
+                    <p style="margin-bottom:12px;"><strong>⚡ Progressive Web App (PWA)</strong><br>This application is PWA-ready. You can install it on your Android, iOS, or PC home screen for a full-screen, app-like offline experience with persistent local caching.</p>
+                `
+            }
+        };
+
+        function openFooterModal(type) {
+            const modal = document.getElementById('footerModal');
+            const titleEl = document.getElementById('footerModalTitle');
+            const contentEl = document.getElementById('footerModalContent');
+            if (!modal || !titleEl || !contentEl || !footerModalData[type]) return;
+
+            titleEl.innerText = footerModalData[type].title;
+            contentEl.innerHTML = footerModalData[type].content;
+            modal.style.display = 'flex';
+        }
+
+        function closeFooterModal() {
+            const modal = document.getElementById('footerModal');
+            if (modal) modal.style.display = 'none';
         }
 
         // Initialize lobby
