@@ -16,12 +16,15 @@ function updateProfileUI() {
             if (emailEl) emailEl.innerText = profile.email || "Not Set";
 
             let verifyStatusEl = document.getElementById('profileVerificationStatus');
+            let spamNoteEl = document.getElementById('spamAlertNote');
             if (verifyStatusEl) {
                 if (profile.isVerified) {
                     verifyStatusEl.innerHTML = `<span style="color: #00ff87; font-weight: bold;">Verified ✔</span>`;
+                    if (spamNoteEl) spamNoteEl.style.display = 'none';
                 } else {
                     verifyStatusEl.innerHTML = `<span style="color: #ffc107; font-weight: bold;">Unverified</span>
                         <button class="profile-btn" style="padding: 2px 8px; font-size: 11px; margin: 0 0 0 8px; width: auto; background: var(--neon-primary); color: #000; border: none; border-radius: 4px; line-height: 1.2; font-weight: bold;" onclick="sendVerificationEmail()">Verify</button>`;
+                    if (spamNoteEl) spamNoteEl.style.display = 'block';
                 }
             }
 
