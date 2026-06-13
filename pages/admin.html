@@ -618,6 +618,14 @@ canvas.chart{width:100%;height:130px;display:block}
             </div>
           </div>
           <div class="panel">
+            <div class="panel-head"><div><h3>💳 UPI Payment Details</h3></div></div>
+            <div class="panel-body">
+              <div class="field"><label>UPI ID (to receive money)</label><input type="text" id="cfgUpiId" placeholder="e.g. name@upi"></div>
+              <div class="field"><label>Payee Name</label><input type="text" id="cfgUpiName" placeholder="e.g. Cyber Arena Games"></div>
+              <button class="btn btn-g" onclick="saveUpiConfig()">Save UPI Details</button>
+            </div>
+          </div>
+          <div class="panel">
             <div class="panel-head"><div><h3>🔐 Admin Password</h3></div></div>
             <div class="panel-body">
               <div class="field"><label>New Password (min 6)</label><input type="password" id="newPw" placeholder="••••••••"></div>
@@ -820,7 +828,12 @@ function boot(){
 
   // Server config
   db.collection('system').doc('config').get().then(d=>{
-    if(d.exists&&d.data().serverUrl) document.getElementById('srvUrl').value=d.data().serverUrl;
+    if(d.exists){
+      const data = d.data();
+      if(data.serverUrl) document.getElementById('srvUrl').value=data.serverUrl;
+      if(data.upiId) document.getElementById('cfgUpiId').value=data.upiId;
+      if(data.upiName) document.getElementById('cfgUpiName').value=data.upiName;
+    }
   });
 
   // Broadcast live
@@ -1413,6 +1426,12 @@ async function saveServerUrl(){
   const url=document.getElementById('srvUrl').value.trim();
   await db.collection('system').doc('config').set({serverUrl:url},{merge:true});
   toast('Server URL Saved',url,'success');
+}
+async function saveUpiConfig(){
+  const upiId=document.getElementById('cfgUpiId').value.trim();
+  const upiName=document.getElementById('cfgUpiName').value.trim();
+  await db.collection('system').doc('config').set({upiId, upiName},{merge:true});
+  toast('UPI Config Saved',`UPI: ${upiId}, Name: ${upiName}`,'success');
 }
 function changePw(){
   const n=document.getElementById('newPw').value;

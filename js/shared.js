@@ -18,6 +18,8 @@
         let db = null;
         let serverUrl = "";
         let userUnsubscribe = null;
+        window.upiId = "9120556319@fam";
+        window.upiName = "Cyber Arena Games";
 
         // Custom synthesizer engine
         const CyberSynth = {
@@ -500,13 +502,22 @@
         function loadServerConfig() {
             if (db) {
                 db.collection('system').doc('config').get().then(doc => {
-                    if (doc.exists && doc.data().serverUrl) {
-                        serverUrl = doc.data().serverUrl;
-                        console.log("[SYSTEM] Active Server URL loaded from Firestore:", serverUrl);
-                        let input = document.getElementById('serverUrlInput');
-                        if (input && !input.value.trim()) {
-                            input.value = serverUrl;
+                    if (doc.exists) {
+                        const data = doc.data();
+                        if (data.serverUrl) {
+                            serverUrl = data.serverUrl;
+                            let input = document.getElementById('serverUrlInput');
+                            if (input && !input.value.trim()) {
+                                input.value = serverUrl;
+                            }
                         }
+                        if (data.upiId) {
+                            window.upiId = data.upiId;
+                        }
+                        if (data.upiName) {
+                            window.upiName = data.upiName;
+                        }
+                        console.log("[SYSTEM] Configuration loaded from Firestore:", { serverUrl, upiId: window.upiId, upiName: window.upiName });
                     }
                 }).catch(err => {
                     console.log("[SYSTEM] Firestore config read skipped or failed.", err);

@@ -227,9 +227,9 @@ function generateUPIPayment() {
             let total = Math.round((selectedPkg.price + gst) * 100) / 100;
             let txnId = "TXN" + Date.now() + Math.floor(Math.random()*1000);
             
-            let upiId = "9120556319@fam"; 
-            let name = "Cyber Arena Games";
-            let upiLink = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${total}&cu=INR&tr=${txnId}`;
+            let activeUpi = (typeof window.upiId !== 'undefined' && window.upiId) ? window.upiId : "9120556319@fam";
+            let activeName = (typeof window.upiName !== 'undefined' && window.upiName) ? window.upiName : "Cyber Arena Games";
+            let upiLink = `upi://pay?pa=${activeUpi}&pn=${encodeURIComponent(activeName)}&am=${total}&cu=INR&tr=${txnId}`;
             
             // Clear input box
             let inputField = document.getElementById('userUpiTxnId');
