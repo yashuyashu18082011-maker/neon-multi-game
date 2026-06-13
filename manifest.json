@@ -1,0 +1,35 @@
+{
+  "name": "Cyber Arena — Chess, Ludo & Carrom",
+  "short_name": "Cyber Arena",
+  "description": "Play Chess, Ludo & Carrom online. Win real prize pool credits. Deploy strategy. Claim the board.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#06060c",
+  "theme_color": "#00ff87",
+  "orientation": "portrait-primary",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%2306060c'/><text y='.85em' x='60' font-size='380' fill='%2300ff87'>🎮</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "categories": ["games", "entertainment"],
+  "shortcuts": [
+    {
+      "name": "Play Chess",
+      "short_name": "Chess",
+      "url": "/index.html#chess",
+      "description": "Jump straight into a Chess game"
+    },
+    {
+      "name": "Play Ludo",
+      "short_name": "Ludo",
+      "url": "/index.html#ludo",
+      "description": "Jump straight into a Ludo game"
+    }
+  ]
+}

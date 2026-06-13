@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Arena - Player Profile & Rewards</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-analytics.js"></script>
+</head>
+<body class="theme-dark">
+    <div class="cyber-grid"></div>
+
+    <div class="screen" id="profileScreen" style="overflow-y: auto; padding: 40px 20px; display: flex;">
+        <div class="lobby-header" style="max-width: 600px; width: 100%; margin-bottom: 20px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <div class="logo-text" style="font-size: 32px;">MY PROFILE</div>
+            </div>
+            <button class="btn-cyber" style="padding: 10px 24px; font-size: 14px; width: auto; margin:0;" onclick="window.location.href='../index.html'">← Lobby</button>
+        </div>
+
+        <!-- User Profile Card -->
+        <div class="profile-card glass-panel" style="z-index: 10; max-width: 600px; width: 100%; padding: 25px;">
+            <div class="profile-row">
+                <span class="profile-label">👤 Nickname</span>
+                <input type="text" id="nicknameInput" class="profile-nickname-input" placeholder="Edit Nickname" maxlength="12" value="Player">
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">📧 Email</span>
+                <span id="profileEmail" class="profile-val">-</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">🛡️ Verification</span>
+                <span id="profileVerificationStatus" class="profile-val" style="display: flex; align-items: center; gap: 8px;">-</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">💰 Credits</span>
+                <span id="profileCredits" class="profile-val" style="color: #00ff87;">0 CR</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">⚡ Play Pass</span>
+                <span id="profileSub" class="profile-val" style="color: #ff007f;">Inactive</span>
+            </div>
+            <!-- Streak Row -->
+            <div class="streak-row" id="streakRow" style="display:none;">
+                <span class="profile-label">🔥 Login Streak</span>
+                <span class="streak-badge" id="streakBadge">1 day</span>
+            </div>
+            <!-- Achievement Badges Row -->
+            <div id="achRow" style="padding:6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); display:none;">
+                <div style="font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;">🏅 Achievements</div>
+                <div class="badges-row" id="badgesContainer"></div>
+            </div>
+            <!-- Referral Code -->
+            <div style="padding:8px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <div style="font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;">🔗 Your Referral Code</div>
+                <div class="referral-box">
+                    <span class="referral-code-text" id="myReferralCode">CYBER-????</span>
+                    <button class="btn-copy-ref" onclick="copyReferralCode()">📋 Copy & Share</button>
+                </div>
+            </div>
+            <!-- Pending Payment Banner -->
+            <div id="pendingPaymentBanner">⏳ <strong>Payment Pending</strong> — Credits will be added within 24 hours after admin approval.</div>
+            <div class="profile-buttons" style="grid-template-columns: 1fr 1fr;">
+                <button class="profile-btn profile-btn-manage" onclick="openPayment()">Manage Balance</button>
+                <button class="profile-btn profile-btn-spin" id="lobbySpinBtn" onclick="openSpinModal()">Daily Spin</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Buy Credits & Subscription Modal -->
+    <div id="buyCreditsModal">
+        <div class="payment-container glass-panel">
+            <!-- Step 1: Package Choice -->
+            <div id="payStep1" class="payment-step active">
+                <h2 style="color: white; margin-bottom: 20px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; text-align: center; letter-spacing: 0.5px;">ADD GAME BALANCE</h2>
+                
+                <div class="credit-tier selected" onclick="selectTier(this)" data-amount="10" data-price="10">
+                    <span class="tier-credits">10 Credits <span class="tier-badge">POPULAR</span></span>
+                    <span class="tier-price">₹10</span>
+                </div>
+                
+                <div class="credit-tier" onclick="selectTier(this)" data-amount="50" data-price="45">
+                    <span class="tier-credits">50 Credits <span class="tier-badge" style="background: linear-gradient(135deg, #00b8ff, #00ff87);">10% OFF</span></span>
+                    <span class="tier-price">₹45</span>
+                </div>
+                
+                <div class="credit-tier" onclick="selectTier(this)" data-amount="100" data-price="80">
+                    <span class="tier-credits">100 Credits <span class="tier-badge" style="background: linear-gradient(135deg, #ff007f, #00b8ff);">20% OFF</span></span>
+                    <span class="tier-price">₹80</span>
+                </div>
+
+                <div class="credit-tier" onclick="selectTier(this)" data-amount="0" data-price="200" id="subTier">
+                    <span class="tier-credits">👑 1-Month Play Pass <span class="tier-badge" style="background: #ffcc00; color: #06060c;">UNLIMITED</span></span>
+                    <span class="tier-price">₹200</span>
+                </div>
+
+                <!-- Custom Amount input -->
+                <div class="credit-tier" onclick="selectTier(this)" data-amount="0" data-price="0" id="customTier">
+                    <span class="tier-credits" style="display:flex; align-items:center; gap:8px;">Custom Credits</span>
+                    <input type="number" id="customAmt" placeholder="Qty" style="width: 70px; margin:0; padding: 5px 8px; text-align: center; font-size: 14px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); color: white;" oninput="updateCustomTier(this.value)" onclick="event.stopPropagation()">
+                </div>
+                
+                <button id="toStep2Btn" class="pay-btn" onclick="goToPayStep(2)">Proceed to Pay</button>
+                <button class="pay-cancel" onclick="closePayment()" style="border-radius: 40px;">Cancel</button>
+            </div>
+            
+            <!-- Step 2: Order Summary -->
+            <div id="payStep2" class="payment-step">
+                <h2 style="color: white; margin-bottom: 20px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; text-align: center; letter-spacing: 0.5px;">ORDER SUMMARY</h2>
+                
+                <div class="order-summary" style="margin-bottom: 20px;">
+                    <div class="order-row">
+                        <span>Product</span>
+                        <span id="summaryPkg" style="color: white; font-weight: bold;">10 Credits</span>
+                    </div>
+                    <div class="order-row">
+                        <span>Price</span>
+                        <span id="summarySubtotal">₹10.00</span>
+                    </div>
+                    <div class="order-row">
+                        <span>GST (18%)</span>
+                        <span id="summaryGst">₹1.80</span>
+                    </div>
+                    <div class="order-row total">
+                        <span>Total to Pay</span>
+                        <span id="summaryTotal">₹11.80</span>
+                    </div>
+                </div>
+                
+                <button class="pay-btn" onclick="generateUPIPayment()">Generate QR Code</button>
+                <button class="pay-cancel" onclick="goToPayStep(1)" style="border-radius: 40px;">Back</button>
+            </div>
+            
+            <!-- Step 3: Scan UPI QR -->
+            <div id="payStep3" class="payment-step" style="text-align: center;">
+                <h2 style="color: white; margin-bottom: 15px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.5px;">SCAN & PAY</h2>
+                <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Scan QR with PhonePe, GPay, Paytm, or FamPay to complete the payment.</p>
+                
+                <div style="background: white; padding: 15px; border-radius: 16px; display: inline-block; box-shadow: 0 0 25px rgba(255,255,255,0.05); margin-bottom: 15px;">
+                    <img id="upiQRCode" src="" alt="UPI QR Code" style="display: block; width: 180px; height: 180px;">
+                </div>
+                
+                <div style="font-size: 24px; font-weight: 800; color: #00ff87; margin-bottom: 15px;" id="upiAmountDisplay">₹11.80</div>
+
+                <div style="text-align: left; margin-bottom: 15px;">
+                    <div style="font-size: 11px; color: #8a8ab0; margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Enter UPI Transaction ID / UTR Number</div>
+                    <input type="text" id="userUpiTxnId" placeholder="e.g. 4028XXXXXXXX or UPI Ref No." style="width: 100%; border-radius: 8px; font-size: 13px; padding: 10px 12px; margin-bottom: 4px;">
+                    <p style="font-size: 10px; color: #ff007f;">* Required to verify and approve your payment.</p>
+                </div>
+                
+                <button class="pay-btn" onclick="submitUPIPayment()">Submit for Verification</button>
+                <button class="pay-cancel" onclick="goToPayStep(2)" style="border-radius: 40px; margin-top: 8px;">Back</button>
+            </div>
+            
+            <!-- Step 4: Success confirmation screen -->
+            <div id="payStep4" class="payment-step" style="text-align: center;">
+                <div class="success-check" style="background: linear-gradient(135deg, #00ff87, #a855f7); border: none; color: #06060c; font-size: 28px; width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; box-shadow: 0 0 30px rgba(0,255,135,0.4); animation: successBounce 0.5s ease-out;">✓</div>
+                <style>@keyframes successBounce { 0%{transform:scale(0.5);opacity:0} 70%{transform:scale(1.1)} 100%{transform:scale(1);opacity:1} }</style>
+                <h2 style="color: white; margin-bottom: 8px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.5px;">PAYMENT SUBMITTED! 🎉</h2>
+                <p style="color: #00ff87; font-weight: 600; margin-bottom: 6px; font-size: 14px;">Transaction received successfully</p>
+                <div style="background: linear-gradient(135deg, rgba(255,204,0,0.12), rgba(168,85,247,0.12)); border: 1px solid rgba(255,204,0,0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px;">
+                    <div style="font-size: 20px; margin-bottom: 6px;">⏳</div>
+                    <p style="color: #ffcc00; font-weight: 700; font-size: 13px; margin: 0 0 4px 0;">Credits credited within 24 hours</p>
+                    <p style="color: #8a8ab0; font-size: 11px; margin: 0;">Admin will verify your UPI payment & approve manually.<br>Your balance will update automatically once approved.</p>
+                </div>
+                
+                <div class="order-summary" style="text-align: left; margin-bottom: 25px;">
+                    <div class="order-row">
+                        <span>Transaction UTR</span>
+                        <span id="txnId" style="color: white; font-family: monospace;">TXN12345678</span>
+                    </div>
+                    <div class="order-row">
+                        <span>Amount Paid</span>
+                        <span id="txnPrice" style="color: white; font-weight: bold;">₹11.80</span>
+                    </div>
+                    <div class="order-row">
+                        <span>Pending Credits</span>
+                        <span id="txnCredits" style="color: #00ff87; font-weight: bold;">+10 Credits</span>
+                    </div>
+                    <div class="order-row">
+                        <span>Status</span>
+                        <span style="color: #ffcc00; font-weight: bold;">⏳ Pending Approval</span>
+                    </div>
+                </div>
+                
+                <button class="pay-btn" onclick="closePayment()" style="border-radius: 40px;">Back to Profile</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Lucky Spin Modal -->
+    <div id="dailySpinModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(3, 3, 8, 0.95); backdrop-filter: blur(12px); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 280;">
+        <div class="payment-container glass-panel" style="width: 420px; padding: 30px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
+            <h2 style="color: white; margin-bottom: 5px; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 0.5px;">DAILY SPIN</h2>
+            <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Spin the neon wheel daily to win free credits or play passes!</p>
+            
+            <div style="position: relative; width: min(75vw, 280px); height: min(75vw, 280px); margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
+                <div style="position: absolute; top: -10px; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 25px solid #ff007f; filter: drop-shadow(0 0 8px #ff007f); z-index: 10;"></div>
+                <canvas id="spinWheelCanvas" width="280" height="280" style="width: min(75vw, 280px); height: min(75vw, 280px); filter: drop-shadow(0 0 15px rgba(96, 239, 255, 0.25));"></canvas>
+            </div>
+
+            <button id="spinWheelBtn" class="pay-btn" style="margin-top: 5px;" onclick="spinWheel()">SPIN NOW</button>
+            <div id="spinCooldownMsg" style="display: none; color: #ff007f; font-weight: bold; font-size: 14px; margin-top: 15px; letter-spacing: 0.5px;">Next spin in 24h 00m</div>
+            
+            <button class="btn-secondary" style="width: auto; padding: 6px 14px; font-size: 11px; border-radius: 20px; border-color: rgba(255,255,255,0.08); margin-top: 15px;" onclick="devResetSpinCooldown()">⚡ Reset Cooldown (Dev)</button>
+            <button class="pay-cancel" onclick="closeSpinModal()" style="border-radius: 40px; margin-top: 15px; width: 100%;">Close</button>
+        </div>
+    </div>
+
+    <!-- Cyber Toast Notification -->
+    <div class="cyber-toast" id="cyberToast">
+        <div class="cyber-toast-icon" id="cyberToastIcon">ℹ</div>
+        <div>
+            <div class="cyber-toast-title" id="cyberToastTitle">System Alert</div>
+            <div class="cyber-toast-msg" id="cyberToastMsg">Message goes here.</div>
+        </div>
+    </div>
+
+    <script src="../js/shared.js"></script>
+    <script src="../js/profile.js"></script>
+</body>
+</html>

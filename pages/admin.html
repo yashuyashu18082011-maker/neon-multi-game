@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>⚙️ Cyber Arena — Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#07070f;--bg2:#0c0c1a;--bg3:#12122a;--bg4:#181830;
+  --panel:rgba(255,255,255,0.035);--border:rgba(255,255,255,0.07);
+  --g:#00ff87;--g2:#00c96c;--gd:rgba(0,255,135,.12);
+  --b:#60efff;--bd:rgba(96,239,255,.12);
+  --p:#a855f7;--pd:rgba(168,85,247,.12);
+  --y:#ffcc00;--yd:rgba(255,204,0,.12);
+  --r:#ff3355;--rd:rgba(255,51,85,.12);
+  --o:#ff7700;--od:rgba(255,119,0,.12);
+  --text:#dde0f0;--muted:#555880;--faint:#2a2a48;
+  --radius:14px;--sidebar:240px;--topbar:58px;
+}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── LOCK ── */
+#lock{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+.lock-glow{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,rgba(0,255,135,.25),transparent 70%);display:flex;align-items:center;justify-content:center;font-size:36px;animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,255,135,.3)}50%{box-shadow:0 0 0 20px rgba(0,255,135,0)}}
+.lock-title{font-size:20px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--g);text-shadow:0 0 20px var(--g)}
+.lock-sub{font-size:13px;color:var(--muted)}
+.lock-row{display:flex;gap:10px}
+.lock-row input{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 18px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:3px;width:200px;outline:none;transition:border-color .2s}
+.lock-row input:focus{border-color:var(--g)}
+.lock-row button{background:var(--g);color:#000;border:none;border-radius:10px;padding:12px 22px;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;cursor:pointer;transition:all .2s}
+.lock-row button:hover{box-shadow:0 0 18px var(--g);transform:scale(1.03)}
+.lock-err{color:var(--r);font-size:12px;height:16px;text-align:center}
+.lock-hint{font-size:11px;color:var(--faint);margin-top:10px}
+
+/* ── APP ── */
+#app{display:none;flex-direction:column;min-height:100vh}
+
+/* ── TOPBAR ── */
+.topbar{height:var(--topbar);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:rgba(7,7,15,.95);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;backdrop-filter:blur(12px)}
+.tb-left{display:flex;align-items:center;gap:14px}
+.tb-logo{font-size:20px}
+.tb-title{font-size:14px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--g)}
+.tb-pill{background:var(--gd);color:var(--g);border:1px solid rgba(0,255,135,.2);font-size:9px;font-weight:700;letter-spacing:1px;padding:3px 8px;border-radius:20px;text-transform:uppercase}
+.tb-right{display:flex;align-items:center;gap:18px}
+.tb-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.tb-status::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 6px var(--g);animation:blink 1.4s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.tb-clock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+.tb-search{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 12px;width:220px}
+.tb-search input{background:transparent;border:none;outline:none;color:var(--text);font-size:12px;font-family:'Space Grotesk',sans-serif;width:100%}
+.tb-search input::placeholder{color:var(--muted)}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:var(--sidebar) 1fr;flex:1;min-height:calc(100vh - var(--topbar))}
+
+/* ── SIDEBAR ── */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:var(--topbar);height:calc(100vh - var(--topbar));overflow-y:auto}
+.nav-label{font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;padding:12px 12px 5px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 13px;border-radius:10px;cursor:pointer;transition:all .15s;font-size:13px;font-weight:500;color:var(--muted);border:1px solid transparent;position:relative;text-decoration:none}
+.nav-item:hover{background:var(--panel);color:var(--text)}
+.nav-item.active{background:var(--gd);border-color:rgba(0,255,135,.18);color:var(--g);font-weight:600}
+.nav-icon{font-size:15px;width:20px;text-align:center}
+.nav-badge{margin-left:auto;background:var(--r);color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:20px;display:none;min-width:18px;text-align:center;animation:blink 1.4s infinite}
+.nav-badge.on{display:block}
+.sidebar-bottom{margin-top:auto;padding-top:10px;border-top:1px solid var(--border)}
+
+/* ── CONTENT ── */
+.content{padding:24px;overflow-y:auto;background:var(--bg)}
+.page{display:none;animation:fadeIn .2s ease}
+.page.on{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;gap:14px}
+.ph h2{font-size:20px;font-weight:800;color:var(--text)}
+.ph p{font-size:12px;color:var(--muted);margin-top:3px}
+.ph-actions{display:flex;gap:8px;flex-shrink:0}
+
+/* ── STAT CARDS ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.sc{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s;cursor:default}
+.sc:hover{transform:translateY(-2px)}
+.sc::after{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.sc.g::after{background:linear-gradient(90deg,var(--g),transparent)}
+.sc.b::after{background:linear-gradient(90deg,var(--b),transparent)}
+.sc.p::after{background:linear-gradient(90deg,var(--p),transparent)}
+.sc.y::after{background:linear-gradient(90deg,var(--y),transparent)}
+.sc.r::after{background:linear-gradient(90deg,var(--r),transparent)}
+.sc.o::after{background:linear-gradient(90deg,var(--o),transparent)}
+.sc.g:hover{border-color:rgba(0,255,135,.25)}
+.sc.b:hover{border-color:rgba(96,239,255,.25)}
+.sc.p:hover{border-color:rgba(168,85,247,.25)}
+.sc.y:hover{border-color:rgba(255,204,0,.25)}
+.sc.r:hover{border-color:rgba(255,51,85,.25)}
+.sc.o:hover{border-color:rgba(255,119,0,.25)}
+.sc-icon{position:absolute;right:16px;top:14px;font-size:28px;opacity:.12}
+.sc-label{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.sc-val{font-size:30px;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1}
+.sc.g .sc-val{color:var(--g)}.sc.b .sc-val{color:var(--b)}.sc.p .sc-val{color:var(--p)}.sc.y .sc-val{color:var(--y)}.sc.r .sc-val{color:var(--r)}.sc.o .sc-val{color:var(--o)}
+.sc-sub{font-size:11px;color:var(--muted);margin-top:5px}
+.sc-trend{position:absolute;bottom:12px;right:14px;font-size:10px;font-weight:700}
+
+/* ── PANEL ── */
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}
+.panel-head h3{font-size:13px;font-weight:700;color:var(--text)}
+.panel-head p{font-size:11px;color:var(--muted);margin-top:2px}
+.panel-body{padding:18px}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{padding:10px 14px;text-align:left;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.02);border-bottom:1px solid var(--border);white-space:nowrap}
+tbody td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.03);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+.truncate{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.3px;white-space:nowrap}
+.badge-pending{background:var(--yd);color:var(--y)}
+.badge-approved{background:var(--gd);color:var(--g)}
+.badge-rejected{background:var(--rd);color:var(--r)}
+.badge-verified{background:var(--gd);color:var(--g)}
+.badge-unverified{background:var(--yd);color:var(--y)}
+.badge-banned{background:var(--rd);color:var(--r)}
+.badge-admin{background:var(--pd);color:var(--p)}
+.badge-pass{background:var(--bd);color:var(--b)}
+.badge-info{background:var(--bd);color:var(--b)}
+
+/* ── BUTTONS ── */
+.btn{padding:7px 13px;border-radius:8px;border:none;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:11px;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn-g{background:var(--g);color:#000}.btn-g:hover{box-shadow:0 0 12px var(--g)}
+.btn-r{background:transparent;color:var(--r);border:1px solid rgba(255,51,85,.35)}.btn-r:hover{background:var(--rd)}
+.btn-b{background:var(--bd);color:var(--b);border:1px solid rgba(96,239,255,.2)}.btn-b:hover{box-shadow:0 0 10px rgba(96,239,255,.25)}
+.btn-y{background:var(--yd);color:var(--y);border:1px solid rgba(255,204,0,.2)}.btn-y:hover{box-shadow:0 0 10px rgba(255,204,0,.25)}
+.btn-p{background:var(--pd);color:var(--p);border:1px solid rgba(168,85,247,.2)}.btn-p:hover{box-shadow:0 0 10px rgba(168,85,247,.25)}
+.btn-ghost{background:var(--panel);color:var(--text);border:1px solid var(--border)}.btn-ghost:hover{background:rgba(255,255,255,.07)}
+.btn-sm{padding:5px 9px;font-size:10px;border-radius:6px}
+.btn-lg{padding:11px 20px;font-size:13px;border-radius:10px}
+.btn-full{width:100%}
+
+/* ── INPUTS ── */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:10px 13px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--g)}
+.field textarea{resize:vertical;min-height:70px;line-height:1.5}
+.field select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23555880'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.input-row{display:flex;gap:8px;align-items:flex-end}
+.input-row .field{margin:0;flex:1}
+
+/* ── GRID LAYOUTS ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.g13{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+
+/* ── MODAL ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(8px);z-index:500;display:none;align-items:center;justify-content:center}
+.modal-bg.on{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:18px;padding:26px;width:440px;max-width:95vw;animation:slideUp .2s ease}
+@keyframes slideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal h3{font-size:16px;font-weight:800;margin-bottom:4px}
+.modal .modal-sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.danger-box{background:var(--rd);border:1px solid rgba(255,51,85,.2);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:var(--r)}
+.danger-box strong{display:block;margin-bottom:4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.confirm-input{margin-top:12px}
+.confirm-input label{font-size:11px;color:var(--muted);margin-bottom:6px;display:block}
+
+/* ── TOAST ── */
+#toasts{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:9999}
+.toast{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:13px 16px;min-width:270px;max-width:370px;box-shadow:0 12px 32px rgba(0,0,0,.6);animation:toastIn .3s ease}
+@keyframes toastIn{from{transform:translateX(36px);opacity:0}to{transform:translateX(0);opacity:1}}
+.toast.success{border-color:rgba(0,255,135,.3)}.toast.error{border-color:rgba(255,51,85,.3)}.toast.info{border-color:rgba(96,239,255,.3)}.toast.warn{border-color:rgba(255,204,0,.3)}
+.t-icon{font-size:18px;flex-shrink:0}
+.t-title{font-size:12px;font-weight:700}
+.t-msg{font-size:12px;color:var(--muted)}
+
+/* ── AVATAR ── */
+.av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--g),var(--b));display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#000;flex-shrink:0}
+.av-lg{width:48px;height:48px;font-size:19px}
+.user-cell{display:flex;align-items:center;gap:10px}
+.user-name{font-weight:600;font-size:12px}
+.user-email{font-size:11px;color:var(--muted)}
+
+/* ── LOG ── */
+.log-list{max-height:360px;overflow-y:auto;padding:6px 10px}
+.log-row{display:flex;align-items:flex-start;gap:10px;padding:8px 6px;border-radius:7px;transition:background .15s;font-size:12px}
+.log-row:hover{background:var(--panel)}
+.log-time{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);min-width:68px;margin-top:1px;flex-shrink:0}
+.log-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.log-dot.g{background:var(--g)}.log-dot.b{background:var(--b)}.log-dot.y{background:var(--y)}.log-dot.r{background:var(--r)}.log-dot.p{background:var(--p)}
+
+/* ── CHART CANVAS ── */
+canvas.chart{width:100%;height:130px;display:block}
+
+/* ── SEARCH ── */
+.search-box{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:8px 12px}
+.search-box input{background:transparent;border:none;outline:none;color:var(--text);font-size:12px;font-family:'Space Grotesk',sans-serif;flex:1}
+.search-box input::placeholder{color:var(--muted)}
+
+/* ── PROGRESS ── */
+.prog{height:5px;background:var(--bg4);border-radius:99px;overflow:hidden;margin-top:6px}
+.prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--g),var(--b));transition:width .5s ease}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:4px;margin-bottom:16px;background:var(--bg2);border-radius:10px;padding:4px;width:fit-content}
+.tab{padding:7px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted);transition:all .15s}
+.tab.active{background:var(--gd);color:var(--g)}
+.tab:hover:not(.active){background:var(--panel);color:var(--text)}
+
+/* ── TOGGLE ── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px}
+.toggle-row:last-child{border-bottom:none}
+.toggle-label{font-weight:500}
+.toggle-desc{font-size:11px;color:var(--muted);margin-top:2px}
+.switch{width:40px;height:22px;background:var(--bg4);border-radius:99px;position:relative;cursor:pointer;border:1px solid var(--border);transition:background .2s;flex-shrink:0}
+.switch.on{background:var(--g)}
+.switch::after{content:'';position:absolute;left:3px;top:2px;width:16px;height:16px;background:#fff;border-radius:50%;transition:left .2s}
+.switch.on::after{left:19px}
+
+/* ── QUICK STAT ROW ── */
+.q-stat-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px}
+.q-stat-row:last-child{border-bottom:none}
+.q-val{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--g)}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+
+/* ── EMPTY ── */
+.empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.empty .e-icon{font-size:36px;margin-bottom:10px}
+.empty p{font-size:13px}
+
+/* ── MINI SPARKLINE ── */
+.spark-row{display:flex;align-items:flex-end;gap:2px;height:32px;margin-top:8px}
+.spark-bar{flex:1;border-radius:2px 2px 0 0;min-width:4px;background:rgba(0,255,135,.35);border-top:1px solid var(--g)}
+
+/* ── LINK ── */
+.ext-link{color:var(--b);text-decoration:none;font-size:12px;display:block;padding:5px 0;transition:color .15s}
+.ext-link:hover{color:var(--g)}
+
+/* ── WARNING BOX ── */
+.warn-box{background:var(--rd);border:1px solid rgba(255,51,85,.2);border-radius:10px;padding:14px 16px;margin-top:16px}
+.warn-box .wb-title{font-size:11px;font-weight:700;color:var(--r);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.warn-box p{font-size:12px;color:rgba(255,51,85,.8);margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<!-- LOCK -->
+<div id="lock">
+  <div class="lock-glow">⚙️</div>
+  <div class="lock-title">Command Center</div>
+  <div class="lock-sub">Admin access only — local machine</div>
+  <div class="lock-row">
+    <input type="password" id="pwIn" placeholder="password" onkeydown="if(event.key==='Enter')unlock()">
+    <button onclick="unlock()">Unlock →</button>
+  </div>
+  <div class="lock-err" id="lockErr"></div>
+  <div class="lock-hint">Cyber Arena · Admin v3.0</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="tb-left">
+      <span class="tb-logo">⚙️</span>
+      <span class="tb-title">Admin Panel</span>
+      <span class="tb-pill">Cyber Arena</span>
+    </div>
+    <div class="tb-search">
+      <span style="color:var(--muted);font-size:13px">🔍</span>
+      <input type="text" placeholder="Global search… (Ctrl+K)" id="globalSearch" onkeyup="globalSearchFn(this.value)">
+    </div>
+    <div class="tb-right">
+      <span class="tb-status" id="connStatus">Connecting…</span>
+      <span class="tb-clock" id="tbClock"></span>
+      <button class="btn btn-ghost" onclick="navTo('config')" style="font-size:18px;padding:5px 9px">⚙</button>
+    </div>
+  </div>
+
+  <!-- LAYOUT -->
+  <div class="layout">
+
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+      <div class="nav-label">Overview</div>
+      <div class="nav-item active" onclick="navTo('dash')">
+        <span class="nav-icon">📊</span>Dashboard
+      </div>
+      <div class="nav-item" onclick="navTo('analytics')">
+        <span class="nav-icon">📈</span>Analytics
+      </div>
+
+      <div class="nav-label">Operations</div>
+      <div class="nav-item" onclick="navTo('payments')">
+        <span class="nav-icon">💳</span>Payments
+        <span class="nav-badge" id="pendBadge">0</span>
+      </div>
+      <div class="nav-item" onclick="navTo('users')">
+        <span class="nav-icon">👥</span>Users
+      </div>
+      <div class="nav-item" onclick="navTo('credits')">
+        <span class="nav-icon">💰</span>Credits
+      </div>
+
+      <div class="nav-label">Communication</div>
+      <div class="nav-item" onclick="navTo('broadcast')">
+        <span class="nav-icon">📣</span>Broadcast
+      </div>
+
+      <div class="nav-label">System</div>
+      <div class="nav-item" onclick="navTo('log')">
+        <span class="nav-icon">📜</span>Activity Log
+      </div>
+      <div class="nav-item" onclick="navTo('config')">
+        <span class="nav-icon">🔧</span>Config
+      </div>
+
+      <div class="sidebar-bottom">
+        <div style="font-size:10px;color:var(--muted);padding:8px 12px;line-height:1.6">
+          <div style="font-weight:700;color:var(--text);margin-bottom:3px">Cyber Arena Admin</div>
+          <div id="sbDate"></div>
+          <div style="margin-top:6px;color:var(--g)">● LIVE</div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- CONTENT -->
+    <main class="content">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="page on" id="pg-dash">
+        <div class="ph">
+          <div><h2>Dashboard</h2><p>Real-time Cyber Arena overview</p></div>
+          <div class="ph-actions">
+            <button class="btn btn-ghost" onclick="refreshAll()">↺ Refresh</button>
+            <button class="btn btn-g" onclick="navTo('payments')">💳 Review Payments</button>
+          </div>
+        </div>
+        <div class="stats" id="mainStats">
+          <div class="sc g"><div class="sc-icon">👥</div><div class="sc-label">Total Users</div><div class="sc-val" id="s-users">—</div><div class="sc-sub">Firebase accounts</div></div>
+          <div class="sc y"><div class="sc-icon">⏳</div><div class="sc-label">Pending Payments</div><div class="sc-val" id="s-pend">—</div><div class="sc-sub" id="s-pend-amt">awaiting review</div></div>
+          <div class="sc b"><div class="sc-icon">💰</div><div class="sc-label">Credits Issued</div><div class="sc-val" id="s-cr">—</div><div class="sc-sub">across all accounts</div></div>
+          <div class="sc p"><div class="sc-icon">📈</div><div class="sc-label">Revenue</div><div class="sc-val" id="s-rev">—</div><div class="sc-sub">from approved tx</div></div>
+        </div>
+        <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+          <div class="sc o"><div class="sc-icon">✅</div><div class="sc-label">Approved Tx</div><div class="sc-val" id="s-appv">—</div><div class="sc-sub">total approved</div></div>
+          <div class="sc r"><div class="sc-icon">❌</div><div class="sc-label">Rejected Tx</div><div class="sc-val" id="s-rej">—</div><div class="sc-sub">total rejected</div></div>
+          <div class="sc g"><div class="sc-icon">📧</div><div class="sc-label">Verified Emails</div><div class="sc-val" id="s-verf">—</div><div class="sc-sub">email-confirmed</div></div>
+          <div class="sc b"><div class="sc-icon">⛔</div><div class="sc-label">Banned Users</div><div class="sc-val" id="s-ban">—</div><div class="sc-sub">account restrictions</div></div>
+        </div>
+        <div class="g2">
+          <div class="panel">
+            <div class="panel-head"><div><h3>Recent Payments</h3><p>Last 6 transactions</p></div><button class="btn btn-ghost btn-sm" onclick="navTo('payments')">View all →</button></div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>Player</th><th>Credits</th><th>Status</th><th>Time</th></tr></thead>
+              <tbody id="recentTx"><tr><td colspan="4"><div class="empty"><div class="e-icon">⏳</div><p>Loading…</p></div></td></tr></tbody>
+            </table></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>Top Players</h3><p>By credit balance</p></div><button class="btn btn-ghost btn-sm" onclick="navTo('users')">View all →</button></div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>#</th><th>Player</th><th>Credits</th></tr></thead>
+              <tbody id="topPlayers"><tr><td colspan="3"><div class="empty"><div class="e-icon">👑</div><p>Loading…</p></div></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ANALYTICS ── -->
+      <div class="page" id="pg-analytics">
+        <div class="ph"><div><h2>Analytics</h2><p>Revenue, user growth &amp; transaction trends</p></div>
+          <div class="ph-actions"><button class="btn btn-ghost" onclick="buildCharts()">↺ Rebuild Charts</button><button class="btn btn-b" onclick="exportCSV()">⬇ Export CSV</button></div>
+        </div>
+        <div class="g2">
+          <div class="panel">
+            <div class="panel-head"><div><h3>Revenue by Day (₹)</h3><p>Approved transactions</p></div></div>
+            <div style="padding:12px 16px"><canvas class="chart" id="chartRev"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>Credits Distributed</h3><p>Daily credit totals</p></div></div>
+            <div style="padding:12px 16px"><canvas class="chart" id="chartCr"></canvas></div>
+          </div>
+        </div>
+        <div class="g3">
+          <div class="panel">
+            <div class="panel-head"><div><h3>Transaction Breakdown</h3></div></div>
+            <div style="padding:14px 16px">
+              <div class="q-stat-row"><span>Total transactions</span><span class="q-val" id="an-total">—</span></div>
+              <div class="q-stat-row"><span>Approved</span><span class="q-val" style="color:var(--g)" id="an-app">—</span></div>
+              <div class="q-stat-row"><span>Pending</span><span class="q-val" style="color:var(--y)" id="an-pend">—</span></div>
+              <div class="q-stat-row"><span>Rejected</span><span class="q-val" style="color:var(--r)" id="an-rej">—</span></div>
+              <div class="q-stat-row"><span>Approval rate</span><span class="q-val" id="an-rate">—</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>Credit Stats</h3></div></div>
+            <div style="padding:14px 16px">
+              <div class="q-stat-row"><span>Total credits issued</span><span class="q-val" id="an-cr">—</span></div>
+              <div class="q-stat-row"><span>Avg per user</span><span class="q-val" id="an-avg">—</span></div>
+              <div class="q-stat-row"><span>Highest balance</span><span class="q-val" id="an-max">—</span></div>
+              <div class="q-stat-row"><span>Users with 0 CR</span><span class="q-val" style="color:var(--r)" id="an-zero">—</span></div>
+              <div class="q-stat-row"><span>Verified users</span><span class="q-val" id="an-verf">—</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>Revenue Summary</h3></div></div>
+            <div style="padding:14px 16px">
+              <div class="q-stat-row"><span>Total revenue</span><span class="q-val" id="an-rev">—</span></div>
+              <div class="q-stat-row"><span>Avg tx size</span><span class="q-val" id="an-avgtx">—</span></div>
+              <div class="q-stat-row"><span>Largest payment</span><span class="q-val" id="an-maxtx">—</span></div>
+              <div class="q-stat-row"><span>Smallest payment</span><span class="q-val" id="an-mintx">—</span></div>
+              <div class="q-stat-row"><span>Pending value</span><span class="q-val" style="color:var(--y)" id="an-pendval">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PAYMENTS ── -->
+      <div class="page" id="pg-payments">
+        <div class="ph">
+          <div><h2>Payments</h2><p>Verify in your UPI app first, then approve</p></div>
+          <div class="ph-actions">
+            <select id="txFilter" onchange="renderTx()" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:7px 12px;color:var(--text);outline:none;font-size:12px">
+              <option value="all">All Status</option>
+              <option value="pending">⏳ Pending</option>
+              <option value="approved">✅ Approved</option>
+              <option value="rejected">❌ Rejected</option>
+            </select>
+            <button class="btn btn-b" onclick="exportTxCSV()">⬇ Export CSV</button>
+            <button class="btn btn-g" onclick="approveAllPending()">✓ Approve All Pending</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div><h3 id="txCount">All Transactions</h3><p>Real-time Firestore listener active</p></div>
+            <div class="search-box" style="width:220px">
+              <span style="color:var(--muted)">🔍</span>
+              <input type="text" id="txSearch" placeholder="Search player…" oninput="renderTx()">
+            </div>
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Time</th><th>Player</th><th>Email / ID</th><th>Txn ID</th><th>Credits</th><th>Price</th><th>Status</th><th style="min-width:160px">Actions</th></tr></thead>
+            <tbody id="txBody"><tr><td colspan="8"><div class="empty"><div class="e-icon">💳</div><p>Loading…</p></div></td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ── USERS ── -->
+      <div class="page" id="pg-users">
+        <div class="ph">
+          <div><h2>Users</h2><p>All registered Cyber Arena accounts</p></div>
+          <div class="ph-actions">
+            <button class="btn btn-g" onclick="syncFromAuth()">⟳ Sync from Auth</button>
+            <button class="btn btn-b" onclick="addManualUserEntry()">➕ Add User</button>
+            <button class="btn btn-b" onclick="exportUsersCSV()">⬇ Export CSV</button>
+            <button class="btn btn-ghost" onclick="loadUsers()">↺ Reload</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="tabs" style="margin:0">
+              <div class="tab active" onclick="switchUserTab('all',this)">All</div>
+              <div class="tab" onclick="switchUserTab('verified',this)">Verified</div>
+              <div class="tab" onclick="switchUserTab('unverified',this)">Unverified</div>
+              <div class="tab" onclick="switchUserTab('banned',this)">Banned</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <div class="search-box" style="width:220px">
+                <span style="color:var(--muted)">🔍</span>
+                <input type="text" id="userSearch" placeholder="Name or email…" oninput="filterUsers()">
+              </div>
+            </div>
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>User</th><th>Email</th><th>Status</th><th>Credits</th><th>Joined</th><th>Last Login</th><th style="min-width:180px">Actions</th></tr></thead>
+            <tbody id="usersBody"><tr><td colspan="7"><div class="empty"><div class="e-icon">👥</div><p>Loading…</p></div></td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ── CREDITS ── -->
+      <div class="page" id="pg-credits">
+        <div class="ph"><div><h2>Credit Management</h2><p>Add, deduct, set or bulk-adjust player balances</p></div></div>
+        <div class="g13">
+          <div>
+            <div class="panel" style="margin-bottom:16px">
+              <div class="panel-head"><div><h3>Adjust Single User</h3><p>Look up by email or UID</p></div></div>
+              <div class="panel-body">
+                <div class="input-row" style="margin-bottom:10px">
+                  <div class="field"><label>Player Email or UID</label><input type="text" id="crEmail" placeholder="user@example.com or UID"></div>
+                  <button class="btn btn-ghost" onclick="lookupUser()" style="margin-bottom:0">Look Up</button>
+                </div>
+                <div id="crUserCard" style="display:none;background:var(--bg3);border-radius:10px;padding:14px;margin-bottom:14px">
+                  <div class="user-cell">
+                    <div class="av" id="crUserAv">?</div>
+                    <div>
+                      <div class="user-name" id="crUserName">—</div>
+                      <div class="user-email" id="crUserEmail">—</div>
+                    </div>
+                    <div style="margin-left:auto;text-align:right">
+                      <div style="font-size:11px;color:var(--muted)">Balance</div>
+                      <div style="font-size:18px;font-weight:800;color:var(--g);font-family:'JetBrains Mono',monospace" id="crCurBal">—</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field"><label>Operation</label>
+                  <select id="crOp">
+                    <option value="add">➕ Add Credits</option>
+                    <option value="deduct">➖ Deduct Credits</option>
+                    <option value="set">🔧 Set Exact Amount</option>
+                  </select>
+                </div>
+                <div class="field"><label>Amount</label><input type="number" id="crAmt" placeholder="e.g. 50" min="0"></div>
+                <div class="field"><label>Reason (log note)</label><input type="text" id="crReason" placeholder="e.g. Manual bonus, prize award…"></div>
+                <button class="btn btn-g btn-full btn-lg" onclick="applyCredit()">Apply Credit Change</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="panel" style="margin-bottom:16px">
+              <div class="panel-head"><div><h3>Bulk Operations</h3><p>Affects all users</p></div></div>
+              <div class="panel-body">
+                <div class="field"><label>Bonus Amount</label><input type="number" id="bulkAmt" placeholder="e.g. 10" min="1"></div>
+                <div class="field"><label>Reason</label><input type="text" id="bulkReason" placeholder="e.g. Weekend bonus"></div>
+                <button class="btn btn-y btn-full" style="margin-bottom:10px" onclick="bulkBonus()">🎁 Give Bonus to ALL Users</button>
+                <button class="btn btn-b btn-full" onclick="bulkVerifyBonus()">✅ Bonus Verified Users Only (+5 CR)</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><h3>Danger Zone</h3></div></div>
+              <div class="panel-body">
+                <div class="warn-box">
+                  <div class="wb-title">⚠ Irreversible Actions</div>
+                  <p>These actions cannot be undone. Type CONFIRM to proceed.</p>
+                  <div style="display:flex;gap:8px;flex-direction:column">
+                    <button class="btn btn-r" onclick="dangerResetCredits()">Reset ALL User Credits to 0</button>
+                    <button class="btn btn-r" onclick="dangerDeleteAllTx()">Delete ALL Transactions</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── BROADCAST ── -->
+      <div class="page" id="pg-broadcast">
+        <div class="ph"><div><h2>Broadcast</h2><p>Send system messages visible to all players in the lobby</p></div></div>
+        <div class="g2">
+          <div class="panel">
+            <div class="panel-head"><div><h3>Send Announcement</h3><p>Stored in Firestore → system/announcement</p></div></div>
+            <div class="panel-body">
+              <div class="field"><label>Message Text</label><textarea id="bMsg" rows="4" placeholder="e.g. 🎉 Double Credits Weekend — top up now and get 2× credits!"></textarea></div>
+              <div class="field"><label>Type / Style</label>
+                <select id="bType">
+                  <option value="info">ℹ️ Info</option>
+                  <option value="success">✅ Promo / Success</option>
+                  <option value="warning">⚠️ Warning / Maintenance</option>
+                  <option value="danger">🚨 Urgent Alert</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-g btn-lg" style="flex:1" onclick="sendBroadcast()">📣 Broadcast</button>
+                <button class="btn btn-r btn-lg" onclick="clearBroadcast()">🗑</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>Active Broadcast</h3><p>Currently visible to all players</p></div></div>
+            <div class="panel-body">
+              <div id="activeBroadcast" style="background:var(--bg3);border-radius:10px;padding:16px;font-size:13px;color:var(--muted);min-height:80px">
+                No active broadcast.
+              </div>
+              <div style="margin-top:14px">
+                <div class="q-stat-row"><span>Last updated</span><span id="bLastUpdated" class="q-val" style="color:var(--muted)">—</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LOG ── -->
+      <div class="page" id="pg-log">
+        <div class="ph">
+          <div><h2>Activity Log</h2><p>Admin actions this session</p></div>
+          <button class="btn btn-ghost" onclick="clearLog()">Clear</button>
+        </div>
+        <div class="panel">
+          <div class="log-list" id="logList">
+            <div class="empty"><div class="e-icon">📜</div><p>No actions yet.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CONFIG ── -->
+      <div class="page" id="pg-config">
+        <div class="ph"><div><h2>System Config</h2><p>Server settings &amp; admin security</p></div></div>
+        <div class="g2">
+          <div class="panel">
+            <div class="panel-head"><div><h3>🌐 Game Server URL</h3></div></div>
+            <div class="panel-body">
+              <div class="field"><label>Socket.IO Server</label><input type="text" id="srvUrl" placeholder="https://your-server.com"></div>
+              <button class="btn btn-g" onclick="saveServerUrl()">Save Server URL</button>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>🔐 Admin Password</h3></div></div>
+            <div class="panel-body">
+              <div class="field"><label>New Password (min 6)</label><input type="password" id="newPw" placeholder="••••••••"></div>
+              <div class="field"><label>Confirm</label><input type="password" id="cnfPw" placeholder="••••••••"></div>
+              <button class="btn btn-b" onclick="changePw()">Change Password</button>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>🔥 Firebase Project</h3></div></div>
+            <div class="panel-body" style="font-size:13px;line-height:2">
+              <div class="q-stat-row"><span>Project ID</span><span class="mono">neonslitherauth</span></div>
+              <div class="q-stat-row"><span>Hosting</span><span style="color:var(--g);font-size:12px">cyber-arena-game.web.app</span></div>
+              <div class="q-stat-row"><span>Auth Domain</span><span class="mono">neonslitherauth.firebaseapp.com</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>⚡ Quick Links</h3></div></div>
+            <div class="panel-body">
+              <a href="https://console.firebase.google.com/project/neonslitherauth/overview" target="_blank" class="ext-link">→ Firebase Console</a>
+              <a href="https://console.firebase.google.com/project/neonslitherauth/firestore" target="_blank" class="ext-link">→ Firestore Database</a>
+              <a href="https://console.firebase.google.com/project/neonslitherauth/authentication" target="_blank" class="ext-link">→ Auth / Users</a>
+              <a href="https://console.firebase.google.com/project/neonslitherauth/analytics" target="_blank" class="ext-link">→ Google Analytics</a>
+              <a href="https://cyber-arena-game.web.app" target="_blank" class="ext-link" style="color:var(--g)">→ Live Game Site ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- USER DETAIL MODAL -->
+<div class="modal-bg" id="userModal">
+  <div class="modal" style="width:480px">
+    <h3 id="um-name">User</h3>
+    <div class="modal-sub" id="um-email"></div>
+    <div id="um-body"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('userModal')">Close</button>
+      <button class="btn btn-y" id="um-unban" onclick="unbanUser()" style="display:none">Unban</button>
+      <button class="btn btn-r" id="um-ban" onclick="banUser()">Ban User</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="cfModal">
+  <div class="modal">
+    <h3 id="cf-title">Confirm</h3>
+    <div class="modal-sub" id="cf-msg"></div>
+    <div id="cf-confirm-wrap" style="display:none">
+      <div class="confirm-input">
+        <label>Type <strong>CONFIRM</strong> to proceed</label>
+        <input type="text" id="cf-confirm-in" placeholder="CONFIRM" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:'JetBrains Mono',monospace;width:100%;outline:none;margin-top:4px">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('cfModal')">Cancel</button>
+      <button class="btn btn-r" id="cf-ok">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  FIREBASE
+// ═══════════════════════════════════════════════════════
+const FB = {
+  apiKey:"AIzaSyD0et5XhzuWHEBoWD4p8Kk3jKDboWPAwpM",
+  authDomain:"neonslitherauth.firebaseapp.com",
+  projectId:"neonslitherauth",
+  storageBucket:"neonslitherauth.firebasestorage.app",
+  messagingSenderId:"753963497188",
+  appId:"1:753963497188:web:b9379cf7fe29f9f9bf1ef1"
+};
+firebase.initializeApp(FB);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+// ═══════════════════════════════════════════════════════
+//  PASSWORD LOCK
+// ═══════════════════════════════════════════════════════
+const PW_KEY = 'caAdminPw';
+let adminPw = localStorage.getItem(PW_KEY) || 'admin123';
+
+function unlock(){
+  const v = document.getElementById('pwIn').value;
+  if(v === adminPw){
+    document.getElementById('lock').style.display='none';
+    document.getElementById('app').style.display='flex';
+    boot();
+  } else {
+    const e=document.getElementById('lockErr');
+    e.textContent='✗ Wrong password';
+    document.getElementById('pwIn').value='';
+    setTimeout(()=>e.textContent='',2500);
+  }
+}
+window.addEventListener('load',()=>document.getElementById('pwIn').focus());
+
+// ═══════════════════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════════════════
+setInterval(()=>{
+  const n=new Date();
+  document.getElementById('tbClock').textContent=n.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('sbDate').textContent=n.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+},1000);
+
+// ═══════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════
+function navTo(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('pg-'+id).classList.add('on');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.getAttribute('onclick')?.includes("'"+id+"'")) n.classList.add('active');
+  });
+  if(id==='analytics') buildCharts();
+}
+
+// ═══════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════
+function toast(title,msg,type='success'){
+  const icons={success:'✅',error:'❌',info:'ℹ️',warn:'⚠️'};
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  el.innerHTML=`<span class="t-icon">${icons[type]||'ℹ️'}</span><div><div class="t-title">${title}</div><div class="t-msg">${msg||''}</div></div>`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(),4500);
+  log(title+(msg?' — '+msg:''),type==='success'?'g':type==='error'?'r':type==='warn'?'y':'b');
+}
+
+// ═══════════════════════════════════════════════════════
+//  ACTIVITY LOG
+// ═══════════════════════════════════════════════════════
+let actLog=[];
+function log(msg,col='b'){
+  const t=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  actLog.unshift({msg,col,t});
+  if(actLog.length>200) actLog.pop();
+  renderLog();
+}
+function renderLog(){
+  const el=document.getElementById('logList');
+  if(!actLog.length){el.innerHTML='<div class="empty"><div class="e-icon">📜</div><p>No actions yet.</p></div>';return;}
+  el.innerHTML=actLog.map(e=>`<div class="log-row"><span class="log-time">${e.t}</span><span class="log-dot ${e.col}"></span><span>${e.msg}</span></div>`).join('');
+}
+function clearLog(){actLog=[];renderLog();}
+
+// ═══════════════════════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════════════════════
+function openModal(id){document.getElementById(id).classList.add('on');}
+function closeModal(id){document.getElementById(id).classList.remove('on');}
+
+function confirm2(title,msg,onOk,requireTyping=false){
+  document.getElementById('cf-title').textContent=title;
+  document.getElementById('cf-msg').textContent=msg;
+  const wrap=document.getElementById('cf-confirm-wrap');
+  const inp=document.getElementById('cf-confirm-in');
+  wrap.style.display=requireTyping?'block':'none';
+  inp.value='';
+  document.getElementById('cf-ok').onclick=()=>{
+    if(requireTyping && inp.value.trim().toUpperCase()!=='CONFIRM'){
+      toast('Type CONFIRM','Please type CONFIRM exactly','error');return;
+    }
+    closeModal('cfModal');onOk();
+  };
+  openModal('cfModal');
+}
+
+// ═══════════════════════════════════════════════════════
+//  DATA STORES
+// ═══════════════════════════════════════════════════════
+let allTx=[], allUsers=[], currentCrUid=null, userTabFilter='all';
+
+// ═══════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════
+function boot(){
+  document.getElementById('connStatus').textContent='Connected ✓';
+  document.getElementById('connStatus').style.color='var(--g)';
+
+  // Live transactions
+  db.collection('transactions').orderBy('time','desc').onSnapshot(snap=>{
+    allTx=snap.docs.map(d=>({id:d.id,...d.data()}));
+    updateStats();renderTx();renderRecentTx();buildCharts();updateAnalytics();
+  },()=>{
+    document.getElementById('connStatus').textContent='Connection error';
+    document.getElementById('connStatus').style.color='var(--r)';
+  });
+
+  loadUsers();
+
+  // Server config
+  db.collection('system').doc('config').get().then(d=>{
+    if(d.exists&&d.data().serverUrl) document.getElementById('srvUrl').value=d.data().serverUrl;
+  });
+
+  // Broadcast live
+  db.collection('system').doc('announcement').onSnapshot(d=>{
+    const el=document.getElementById('activeBroadcast');
+    const lu=document.getElementById('bLastUpdated');
+    if(d.exists&&d.data()?.message){
+      const dat=d.data();
+      el.innerHTML=`<span class="badge badge-${dat.type||'info'}" style="margin-bottom:8px;display:inline-flex">${dat.type?.toUpperCase()||'INFO'}</span><br>${dat.message}`;
+      el.style.color='var(--text)';
+      lu.textContent=dat.timestamp?new Date(dat.timestamp).toLocaleString('en-IN'):'—';
+      document.getElementById('bMsg').value=dat.message;
+      document.getElementById('bType').value=dat.type||'info';
+    } else {
+      el.textContent='No active broadcast.';
+      lu.textContent='—';
+    }
+  });
+
+  log('Admin session started','g');
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATS
+// ═══════════════════════════════════════════════════════
+function updateStats(){
+  const pend=allTx.filter(t=>t.status==='pending');
+  const app=allTx.filter(t=>t.status==='approved');
+  const rej=allTx.filter(t=>t.status==='rejected');
+  const rev=app.reduce((s,t)=>s+(t.amount||0),0);
+  const pendAmt=pend.reduce((s,t)=>s+(t.amount||0),0);
+  const verified=allUsers.filter(u=>u.emailVerified);
+  const banned=allUsers.filter(u=>u.banned);
+  const totalCr=allUsers.reduce((s,u)=>s+(u.credits||0),0);
+
+  setText('s-users',allUsers.length);
+  setText('s-pend',pend.length);
+  setText('s-pend-amt',`₹${pendAmt} pending`);
+  setText('s-cr',totalCr);
+  setText('s-rev','₹'+rev);
+  setText('s-appv',app.length);
+  setText('s-rej',rej.length);
+  setText('s-verf',verified.length);
+  setText('s-ban',banned.length);
+
+  const badge=document.getElementById('pendBadge');
+  badge.textContent=pend.length;
+  badge.classList.toggle('on',pend.length>0);
+}
+function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+
+// ═══════════════════════════════════════════════════════
+//  ANALYTICS
+// ═══════════════════════════════════════════════════════
+function updateAnalytics(){
+  const app=allTx.filter(t=>t.status==='approved');
+  const pend=allTx.filter(t=>t.status==='pending');
+  const rej=allTx.filter(t=>t.status==='rejected');
+  const rev=app.reduce((s,t)=>s+(t.amount||0),0);
+  const totalCr=allUsers.reduce((s,u)=>s+(u.credits||0),0);
+  const rate=allTx.length?Math.round(app.length/allTx.length*100):0;
+  const amts=app.map(t=>t.amount||0);
+  const maxTx=amts.length?Math.max(...amts):0;
+  const minTx=amts.length?Math.min(...amts):0;
+  const avgTx=amts.length?Math.round(rev/amts.length):0;
+
+  setText('an-total',allTx.length);setText('an-app',app.length);
+  setText('an-pend',pend.length);setText('an-rej',rej.length);
+  setText('an-rate',rate+'%');setText('an-cr',totalCr);
+  setText('an-avg',allUsers.length?Math.round(totalCr/allUsers.length):0);
+  const maxU=allUsers.reduce((a,u)=>u.credits>a?u.credits:a,0);
+  setText('an-max',maxU);setText('an-zero',allUsers.filter(u=>!u.credits||u.credits===0).length);
+  setText('an-verf',allUsers.filter(u=>u.emailVerified).length);
+  setText('an-rev','₹'+rev);setText('an-avgtx','₹'+avgTx);
+  setText('an-maxtx','₹'+maxTx);setText('an-mintx','₹'+(amts.length?minTx:0));
+  setText('an-pendval','₹'+pend.reduce((s,t)=>s+(t.amount||0),0));
+}
+
+// ═══════════════════════════════════════════════════════
+//  CHARTS (Canvas)
+// ═══════════════════════════════════════════════════════
+function buildCharts(){
+  drawChart('chartRev', getDailyData('revenue'), 'var(--g)', '₹');
+  drawChart('chartCr',  getDailyData('credits'),  'var(--b)', '');
+}
+
+function getDailyData(type){
+  const days={};
+  const app=allTx.filter(t=>t.status==='approved');
+  app.forEach(t=>{
+    if(!t.time) return;
+    const d=new Date(t.time).toLocaleDateString('en-IN');
+    if(!days[d]) days[d]={revenue:0,credits:0};
+    days[d].revenue+=(t.amount||0);
+    days[d].credits+=(t.credits||t.amount||0);
+  });
+  const sorted=Object.keys(days).sort((a,b)=>new Date(a)-new Date(b)).slice(-14);
+  return sorted.map(d=>days[d][type]);
+}
+
+function drawChart(id, data, color, prefix=''){
+  const canvas=document.getElementById(id);
+  if(!canvas||!data.length) return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.offsetWidth||canvas.parentElement.clientWidth||500;
+  const H=130;
+  canvas.width=W; canvas.height=H;
+  ctx.clearRect(0,0,W,H);
+  const max=Math.max(...data,1);
+  const pad=8,barW=Math.max(4,Math.floor((W-pad*2)/data.length)-3);
+  const barsX=[];
+
+  // Grid lines
+  ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=1;
+  [0.25,0.5,0.75,1].forEach(f=>{
+    const y=H-pad-f*(H-pad*2);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  });
+
+  data.forEach((v,i)=>{
+    const bH=Math.max(2,((v/max)*(H-pad*2)));
+    const x=pad+i*(barW+3);
+    const y=H-pad-bH;
+    const grad=ctx.createLinearGradient(x,y,x,H-pad);
+    grad.addColorStop(0,color.replace('var(--g)','#00ff87').replace('var(--b)','#60efff'));
+    grad.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=grad;
+    ctx.beginPath(); ctx.roundRect(x,y,barW,bH,2); ctx.fill();
+    barsX.push({x,y,v,w:barW});
+  });
+
+  // Hover tooltip via mousemove
+  canvas._data=barsX; canvas._prefix=prefix;
+}
+
+// ═══════════════════════════════════════════════════════
+//  TRANSACTIONS
+// ═══════════════════════════════════════════════════════
+function renderTx(){
+  const filter=document.getElementById('txFilter')?.value||'all';
+  const search=(document.getElementById('txSearch')?.value||'').toLowerCase();
+  let list=filter==='all'?allTx:allTx.filter(t=>t.status===filter);
+  if(search) list=list.filter(t=>(t.nickname||t.username||'').toLowerCase().includes(search)||(t.email||'').toLowerCase().includes(search));
+  document.getElementById('txCount').textContent=`${list.length} Transaction${list.length!==1?'s':''}`;
+  const tbody=document.getElementById('txBody');
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="e-icon">🎉</div><p>No transactions match.</p></div></td></tr>`;return;}
+  tbody.innerHTML=list.map(tx=>{
+    const time=tx.time?new Date(tx.time).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+    const id=tx.email||tx.phone||tx.uid||'—';
+    let actions='';
+    if(tx.status==='pending'){
+      actions=`<button class="btn btn-g btn-sm" onclick="approveTx('${tx.id}','${id}',${tx.amount||0})">✓ Approve</button>
+               <button class="btn btn-r btn-sm" onclick="rejectTx('${tx.id}')">✗ Reject</button>`;
+    } else {
+      actions=`<span style="color:var(--muted);font-size:11px">${tx.status==='approved'?'✓ Done':'✗ Rejected'}</span>`;
+    }
+    return `<tr>
+      <td class="mono" style="color:var(--muted)">${time}</td>
+      <td><strong style="font-size:12px">${tx.nickname||tx.username||'Unknown'}</strong></td>
+      <td class="mono truncate">${id}</td>
+      <td class="mono truncate" style="max-width:110px">${tx.txnId||tx.id}</td>
+      <td><strong style="color:var(--g)">${tx.credits||tx.amount||0} CR</strong></td>
+      <td class="mono">₹${tx.amount||0}</td>
+      <td><span class="badge badge-${tx.status}">${tx.status?.toUpperCase()}</span></td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderRecentTx(){
+  const recent=allTx.slice(0,6);
+  document.getElementById('recentTx').innerHTML=recent.length
+    ?recent.map(tx=>`<tr>
+        <td><strong style="font-size:12px">${tx.nickname||'Player'}</strong></td>
+        <td style="color:var(--g);font-weight:700">${tx.credits||tx.amount||0} CR</td>
+        <td><span class="badge badge-${tx.status}">${tx.status?.toUpperCase()}</span></td>
+        <td class="mono" style="color:var(--muted);font-size:10px">${tx.time?new Date(tx.time).toLocaleDateString('en-IN'):'—'}</td>
+      </tr>`).join('')
+    :`<tr><td colspan="4"><div class="empty" style="padding:20px"><div class="e-icon">💳</div><p>No transactions</p></div></td></tr>`;
+}
+
+async function approveTx(txId, identifier, amount){
+  confirm2('Approve Payment',`Add ${amount} credits to "${identifier}"?\n\n⚠ Verify payment in UPI app first!`,async()=>{
+    try{
+      await db.collection('transactions').doc(txId).update({status:'approved'});
+      // update user credits
+      let snap;
+      if(identifier.includes('@')) snap=await db.collection('users').where('email','==',identifier).limit(1).get();
+      else snap=await db.collection('users').where('phone','==',identifier).limit(1).get();
+      if(!snap||snap.empty){
+        // try by uid
+        const uDoc=await db.collection('users').doc(identifier).get();
+        if(uDoc.exists){
+          await uDoc.ref.update({credits:firebase.firestore.FieldValue.increment(amount)});
+        } else {
+          toast('Approved','Transaction approved but user not found in DB — update credits manually','warn');
+          return;
+        }
+      } else {
+        await snap.docs[0].ref.update({credits:firebase.firestore.FieldValue.increment(amount)});
+      }
+      toast('Approved ✓',`+${amount} CR credited to ${identifier}`,'success');
+      loadUsers();
+    }catch(e){toast('Error',e.message,'error');}
+  });
+}
+
+async function rejectTx(txId){
+  confirm2('Reject Payment','Mark this transaction as rejected?',async()=>{
+    await db.collection('transactions').doc(txId).update({status:'rejected'});
+    toast('Rejected','Transaction rejected','info');
+  });
+}
+
+async function approveAllPending(){
+  const pend=allTx.filter(t=>t.status==='pending');
+  if(!pend.length){toast('No Pending','Nothing to approve','info');return;}
+  confirm2('Approve ALL Pending',`Approve ${pend.length} pending transaction(s)?\n\nOnly do this after verifying all payments in UPI!`,async()=>{
+    let done=0;
+    for(const tx of pend){
+      const id=tx.email||tx.phone||tx.uid;
+      const amt=tx.amount||0;
+      await db.collection('transactions').doc(tx.id).update({status:'approved'});
+      if(id){
+        let snap;
+        try{
+          if(id.includes('@')) snap=await db.collection('users').where('email','==',id).limit(1).get();
+          else snap=await db.collection('users').where('phone','==',id).limit(1).get();
+          if(snap&&!snap.empty) await snap.docs[0].ref.update({credits:firebase.firestore.FieldValue.increment(amt)});
+        }catch{}
+      }
+      done++;
+    }
+    toast('All Approved',`${done} transactions approved`,'success');
+    loadUsers();
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  USERS
+// ═══════════════════════════════════════════════════════
+async function loadUsers(){
+  try{
+    let snap;
+    try{
+      // Try ordered query first
+      snap=await db.collection('users').orderBy('credits','desc').get();
+    }catch(e){
+      // Fallback: no index yet, get all unordered
+      snap=await db.collection('users').get();
+    }
+    allUsers=snap.docs.map(d=>({id:d.id,...d.data()}));
+    // Client-side sort by credits desc
+    allUsers.sort((a,b)=>(b.credits||0)-(a.credits||0));
+
+    if(allUsers.length===0){
+      // Show helpful message in users table
+      document.getElementById('usersBody').innerHTML=`<tr><td colspan="7">
+        <div class="empty">
+          <div class="e-icon">👥</div>
+          <p>No users in Firestore yet.</p>
+          <p style="margin-top:8px;font-size:11px;color:var(--muted)">Users will appear here automatically the next time someone logs into the game.</p>
+          <button class="btn btn-g" style="margin-top:14px" onclick="syncFromAuth()">⟳ Sync existing logins now</button>
+        </div>
+      </td></tr>`;
+    } else {
+      filterUsers();
+    }
+    renderTopPlayers();
+    updateStats();
+    updateAnalytics();
+  }catch(e){
+    console.warn('loadUsers error:',e);
+    document.getElementById('usersBody').innerHTML=`<tr><td colspan="7"><div class="empty"><div class="e-icon">⚠️</div><p>Error loading: ${e.message}</p></div></td></tr>`;
+  }
+}
+
+// Manually push user records into Firestore from Firebase Auth via our Node.js server
+async function syncFromAuth() {
+  toast('Syncing…', 'Fetching users from Firebase Authentication…', 'info');
+  log('Manual sync started from Firebase Auth', 'y');
+  try {
+    let serverHost = window.location.origin;
+    if (serverHost.startsWith('file://')) {
+      serverHost = 'http://localhost:8080';
+    }
+    const res = await fetch(serverHost + '/api/sync-users');
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to fetch users from server');
+    }
+    
+    const authUsers = data.users || [];
+    if (authUsers.length === 0) {
+      toast('Sync Complete', 'No users found in Firebase Auth.', 'info');
+      return;
+    }
+    
+    let addedCount = 0;
+    let updatedCount = 0;
+    
+    for (const au of authUsers) {
+      const uid = au.localId;
+      const email = au.email || au.phoneNumber || '';
+      const username = au.displayName || email.split('@')[0] || 'Player';
+      const emailVerified = au.emailVerified || false;
+      const lastLogin = au.lastSignedInAt ? parseInt(au.lastSignedInAt) : Date.now();
+      const createdAt = au.createdAt ? parseInt(au.createdAt) : Date.now();
+      
+      // Check if user already exists in our Firestore users collection
+      const docRef = db.collection('users').doc(uid);
+      const doc = await docRef.get();
+      
+      if (!doc.exists) {
+        // Create new user entry with default credits
+        await docRef.set({
+          uid,
+          username,
+          email,
+          emailVerified,
+          credits: 10,
+          createdAt,
+          lastLogin,
+          updatedAt: Date.now()
+        });
+        addedCount++;
+      } else {
+        // Update existing user entry without modifying credits
+        await docRef.update({
+          username,
+          email,
+          emailVerified,
+          lastLogin,
+          updatedAt: Date.now()
+        });
+        updatedCount++;
+      }
+    }
+    
+    toast('Sync Complete ✓', `Added ${addedCount} new users, updated ${updatedCount} existing users.`, 'success');
+    log(`Sync complete: ${addedCount} added, ${updatedCount} updated.`, 'g');
+    loadUsers();
+  } catch (e) {
+    console.error('syncFromAuth error:', e);
+    toast('Sync Failed', e.message, 'error');
+    log('Sync failed: ' + e.message, 'r');
+  }
+}
+
+// Called from admin when manually creating a user entry
+async function addManualUserEntry(){
+  const email=prompt('Enter the player email exactly as they registered:');
+  if(!email) return;
+  const username=email.split('@')[0];
+  const uid='manual_'+Date.now();
+  try{
+    await db.collection('users').doc(uid).set({
+      uid, username, email, credits:10,
+      emailVerified:false, createdAt:Date.now(), updatedAt:Date.now(), lastLogin:Date.now(), manual:true
+    });
+    toast('User Added',email,'success');
+    loadUsers();
+  }catch(e){toast('Error',e.message,'error');}
+}
+
+function switchUserTab(filter,el){
+  userTabFilter=filter;
+  document.querySelectorAll('#pg-users .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  filterUsers();
+}
+
+function filterUsers(){
+  const q=(document.getElementById('userSearch')?.value||'').toLowerCase();
+  let list=allUsers;
+  if(userTabFilter==='verified') list=list.filter(u=>u.emailVerified&&!u.banned);
+  else if(userTabFilter==='unverified') list=list.filter(u=>!u.emailVerified&&!u.banned);
+  else if(userTabFilter==='banned') list=list.filter(u=>u.banned);
+  if(q) list=list.filter(u=>(u.username||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q)||(u.phone||'').includes(q));
+  renderUsers(list);
+}
+
+function renderUsers(list){
+  const tbody=document.getElementById('usersBody');
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="e-icon">👥</div><p>No users found.</p></div></td></tr>`;return;}
+  tbody.innerHTML=list.map(u=>{
+    const name=u.username||u.nickname||'—';
+    const email=u.email||u.phone||u.id;
+    const verBadge=u.banned?`<span class="badge badge-banned">⛔ Banned</span>`:u.emailVerified?`<span class="badge badge-verified">✓ Verified</span>`:`<span class="badge badge-unverified">⏳ Pending</span>`;
+    const joined=u.createdAt?new Date(u.createdAt).toLocaleDateString('en-IN'):'—';
+    const last=u.lastLogin?new Date(u.lastLogin).toLocaleDateString('en-IN'):'—';
+    const init=(name[0]||email[0]||'?').toUpperCase();
+    return `<tr>
+      <td><div class="user-cell"><div class="av">${init}</div><div><div class="user-name">${name}</div></div></div></td>
+      <td class="mono truncate">${email}</td>
+      <td>${verBadge}</td>
+      <td><strong style="color:var(--g)">${u.credits||0}</strong></td>
+      <td class="mono">${joined}</td>
+      <td class="mono">${last}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-b btn-sm" onclick="openUserDetail('${u.id}')">Detail</button>
+        <button class="btn btn-ghost btn-sm" onclick="quickCreditUser('${u.id}','${email}')">+CR</button>
+        ${u.banned?`<button class="btn btn-y btn-sm" onclick="unbanUserById('${u.id}')">Unban</button>`:`<button class="btn btn-r btn-sm" onclick="banUserById('${u.id}')">Ban</button>`}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderTopPlayers(){
+  const top=allUsers.slice(0,8);
+  document.getElementById('topPlayers').innerHTML=top.length
+    ?top.map((u,i)=>`<tr>
+        <td><strong style="color:var(--muted)">${i+1}</strong></td>
+        <td><div class="user-cell"><div class="av" style="width:26px;height:26px;font-size:11px">${(u.username||u.email||'?')[0].toUpperCase()}</div><span style="font-size:12px;font-weight:600">${u.username||u.email||'Player'}</span></div></td>
+        <td><strong style="color:var(--g)">${u.credits||0} CR</strong></td>
+      </tr>`).join('')
+    :`<tr><td colspan="3"><div class="empty" style="padding:20px"><div class="e-icon">👑</div><p>No data</p></div></td></tr>`;
+}
+
+// ── User detail modal ──
+let modalUid=null;
+function openUserDetail(uid){
+  const u=allUsers.find(x=>x.id===uid);
+  if(!u) return;
+  modalUid=uid;
+  const name=u.username||u.nickname||'Unknown';
+  document.getElementById('um-name').textContent=name;
+  document.getElementById('um-email').textContent=u.email||u.phone||uid;
+  document.getElementById('um-ban').style.display=u.banned?'none':'';
+  document.getElementById('um-unban').style.display=u.banned?'':'none';
+  document.getElementById('um-body').innerHTML=`
+    <div class="g2" style="margin-bottom:14px">
+      <div style="background:var(--bg3);border-radius:10px;padding:14px;text-align:center">
+        <div style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Credits</div>
+        <div style="font-size:26px;font-weight:800;color:var(--g);font-family:'JetBrains Mono',monospace">${u.credits||0}</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:10px;padding:14px;text-align:center">
+        <div style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Status</div>
+        <div style="font-size:14px;font-weight:700;color:${u.banned?'var(--r)':u.emailVerified?'var(--g)':'var(--y)'}">${u.banned?'⛔ Banned':u.emailVerified?'✓ Verified':'⏳ Unverified'}</div>
+      </div>
+    </div>
+    <div style="background:var(--bg3);border-radius:10px;padding:14px;font-size:12px;line-height:2.2">
+      <div class="q-stat-row"><span>UID</span><span class="mono" style="font-size:10px;max-width:220px;overflow:hidden;text-overflow:ellipsis">${uid}</span></div>
+      <div class="q-stat-row"><span>Email</span><span class="mono">${u.email||'—'}</span></div>
+      <div class="q-stat-row"><span>Joined</span><span class="mono">${u.createdAt?new Date(u.createdAt).toLocaleString('en-IN'):'—'}</span></div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn btn-b" onclick="quickCreditUser('${uid}','${u.email||uid}');closeModal('userModal')">Adjust Credits</button>
+      <button class="btn btn-g btn-sm" onclick="giveCredit5('${uid}')">+5 CR quick</button>
+    </div>`;
+  openModal('userModal');
+}
+function banUser(){
+  if(!modalUid) return;
+  confirm2('Ban User','This will zero their credits and block the account.',async()=>{
+    await db.collection('users').doc(modalUid).update({banned:true,credits:0});
+    toast('User Banned',modalUid,'info');
+    closeModal('userModal');loadUsers();
+  });
+}
+function unbanUser(){
+  if(!modalUid) return;
+  db.collection('users').doc(modalUid).update({banned:false});
+  toast('User Unbanned',modalUid,'success');
+  closeModal('userModal');loadUsers();
+}
+function banUserById(uid){
+  modalUid=uid;banUser();
+}
+function unbanUserById(uid){
+  db.collection('users').doc(uid).update({banned:false});
+  toast('Unbanned',uid,'success');loadUsers();
+}
+async function giveCredit5(uid){
+  await db.collection('users').doc(uid).update({credits:firebase.firestore.FieldValue.increment(5)});
+  toast('+5 Credits','Added quickly','success');
+  closeModal('userModal');loadUsers();
+}
+
+// ═══════════════════════════════════════════════════════
+//  CREDITS
+// ═══════════════════════════════════════════════════════
+async function lookupUser(){
+  const val=document.getElementById('crEmail').value.trim();
+  if(!val) return;
+  try{
+    let doc;
+    if(val.includes('@')){
+      const snap=await db.collection('users').where('email','==',val).limit(1).get();
+      if(snap.empty){toast('Not Found','No user with that email','error');hideUserCard();return;}
+      doc=snap.docs[0];
+    } else {
+      doc=await db.collection('users').doc(val).get();
+      if(!doc.exists){toast('Not Found','No user with that UID','error');hideUserCard();return;}
+    }
+    currentCrUid=doc.id;
+    const u=doc.data();
+    const name=u.username||u.email||doc.id;
+    document.getElementById('crUserAv').textContent=(name[0]||'?').toUpperCase();
+    document.getElementById('crUserName').textContent=name;
+    document.getElementById('crUserEmail').textContent=u.email||u.phone||doc.id;
+    document.getElementById('crCurBal').textContent=(u.credits||0)+' CR';
+    document.getElementById('crUserCard').style.display='block';
+  }catch(e){toast('Error',e.message,'error');}
+}
+function hideUserCard(){currentCrUid=null;document.getElementById('crUserCard').style.display='none';}
+function quickCreditUser(uid,email){
+  document.getElementById('crEmail').value=email;
+  navTo('credits');
+  setTimeout(lookupUser,100);
+}
+async function applyCredit(){
+  if(!currentCrUid){toast('No User','Look up a user first','error');return;}
+  const op=document.getElementById('crOp').value;
+  const amt=parseInt(document.getElementById('crAmt').value);
+  const reason=document.getElementById('crReason').value||'Manual admin adjustment';
+  if(!amt||amt<=0){toast('Invalid','Enter a positive amount','error');return;}
+  const docRef=db.collection('users').doc(currentCrUid);
+  const d=await docRef.get();
+  const cur=d.exists?(d.data().credits||0):0;
+  let newV=op==='add'?cur+amt:op==='deduct'?Math.max(0,cur-amt):amt;
+  confirm2(`${op.toUpperCase()} ${amt} CR`,`${op} ${amt} credits. New balance: ${newV} CR\nReason: "${reason}"`,async()=>{
+    await docRef.update({credits:newV});
+    document.getElementById('crCurBal').textContent=newV+' CR';
+    toast('Credits Updated',`→ ${newV} CR (${reason})`,'success');
+    loadUsers();
+  });
+}
+async function bulkBonus(){
+  const amt=parseInt(document.getElementById('bulkAmt').value);
+  const reason=document.getElementById('bulkReason').value||'Bulk bonus';
+  if(!amt||amt<=0){toast('Invalid','Enter amount','error');return;}
+  if(!allUsers.length){toast('No Users','','error');return;}
+  confirm2('Bulk Bonus',`Add ${amt} CR to ALL ${allUsers.length} users? Reason: "${reason}"`,async()=>{
+    const batch=db.batch();
+    allUsers.forEach(u=>batch.update(db.collection('users').doc(u.id),{credits:(u.credits||0)+amt}));
+    await batch.commit();
+    toast('Bulk Bonus Applied',`+${amt} CR × ${allUsers.length} users`,'success');
+    loadUsers();
+  });
+}
+async function bulkVerifyBonus(){
+  const verified=allUsers.filter(u=>u.emailVerified&&!u.banned);
+  confirm2('Verified Users Bonus',`Add 5 CR to ${verified.length} verified users?`,async()=>{
+    const batch=db.batch();
+    verified.forEach(u=>batch.update(db.collection('users').doc(u.id),{credits:(u.credits||0)+5}));
+    await batch.commit();
+    toast('Bonus Applied',`+5 CR × ${verified.length} verified users`,'success');
+    loadUsers();
+  });
+}
+function dangerResetCredits(){
+  confirm2('⚠ RESET ALL CREDITS',`Set ALL ${allUsers.length} user balances to 0. Cannot be undone.`,async()=>{
+    const batch=db.batch();
+    allUsers.forEach(u=>batch.update(db.collection('users').doc(u.id),{credits:0}));
+    await batch.commit();
+    toast('All Credits Reset','All balances → 0','warn');
+    loadUsers();
+  },true);
+}
+function dangerDeleteAllTx(){
+  confirm2('⚠ DELETE ALL TRANSACTIONS',`Permanently delete ALL ${allTx.length} transaction records.`,async()=>{
+    const batch=db.batch();
+    allTx.forEach(t=>batch.delete(db.collection('transactions').doc(t.id)));
+    await batch.commit();
+    toast('Transactions Deleted',`${allTx.length} records removed`,'warn');
+  },true);
+}
+
+// ═══════════════════════════════════════════════════════
+//  BROADCAST
+// ═══════════════════════════════════════════════════════
+async function sendBroadcast(){
+  const msg=document.getElementById('bMsg').value.trim();
+  const type=document.getElementById('bType').value;
+  if(!msg){toast('Empty','Type a message','error');return;}
+  await db.collection('system').doc('announcement').set({message:msg,type,timestamp:Date.now()});
+  toast('Broadcast Sent',msg.substring(0,40)+'…','success');
+}
+async function clearBroadcast(){
+  await db.collection('system').doc('announcement').delete();
+  document.getElementById('bMsg').value='';
+  toast('Broadcast Cleared','Announcement removed','info');
+}
+
+// ═══════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════
+async function saveServerUrl(){
+  const url=document.getElementById('srvUrl').value.trim();
+  await db.collection('system').doc('config').set({serverUrl:url},{merge:true});
+  toast('Server URL Saved',url,'success');
+}
+function changePw(){
+  const n=document.getElementById('newPw').value;
+  const c=document.getElementById('cnfPw').value;
+  if(n.length<6){toast('Too Short','Min 6 chars','error');return;}
+  if(n!==c){toast('Mismatch','Passwords differ','error');return;}
+  localStorage.setItem(PW_KEY,n);
+  adminPw=n;
+  document.getElementById('newPw').value='';
+  document.getElementById('cnfPw').value='';
+  toast('Password Changed','Saved locally','success');
+}
+
+// ═══════════════════════════════════════════════════════
+//  EXPORT CSV
+// ═══════════════════════════════════════════════════════
+function csvRow(arr){return arr.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')}
+function downloadCSV(csv,name){
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=name; a.click();
+}
+function exportTxCSV(){
+  const rows=[csvRow(['Time','Player','Email','TxnID','Credits','Price','Status'])];
+  allTx.forEach(t=>rows.push(csvRow([
+    t.time?new Date(t.time).toLocaleString('en-IN'):'',
+    t.nickname||'',t.email||t.phone||'',t.txnId||t.id,t.credits||t.amount||0,t.amount||0,t.status||''
+  ])));
+  downloadCSV(rows.join('\n'),'cyber_arena_transactions.csv');
+  toast('Exported',`${allTx.length} transactions`,'success');
+}
+function exportUsersCSV(){
+  const rows=[csvRow(['UID','Username','Email','Credits','Verified','Banned','Joined'])];
+  allUsers.forEach(u=>rows.push(csvRow([u.id,u.username||'',u.email||'',u.credits||0,u.emailVerified?'Yes':'No',u.banned?'Yes':'No',u.createdAt?new Date(u.createdAt).toLocaleString('en-IN'):''])));
+  downloadCSV(rows.join('\n'),'cyber_arena_users.csv');
+  toast('Exported',`${allUsers.length} users`,'success');
+}
+function exportCSV(){exportTxCSV();}
+
+// ═══════════════════════════════════════════════════════
+//  GLOBAL SEARCH
+// ═══════════════════════════════════════════════════════
+function globalSearchFn(q){
+  if(!q) return;
+  // auto-navigate to users and search there
+  navTo('users');
+  document.getElementById('userSearch').value=q;
+  filterUsers();
+}
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='k'){
+    e.preventDefault();
+    document.getElementById('globalSearch').focus();
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+//  REFRESH
+// ═══════════════════════════════════════════════════════
+function refreshAll(){loadUsers();toast('Refreshed','Data reloaded','info');}
+</script>
+</body>
+</html>
