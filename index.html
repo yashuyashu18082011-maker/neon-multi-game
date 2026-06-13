@@ -17,8 +17,8 @@
     <meta property="og:title" content="🎮 Cyber Arena — Win Real Credits Playing Chess, Ludo & Carrom!">
     <meta property="og:description" content="India's hottest neon gaming platform. Play Chess, Ludo & Carrom and win credits. Join now — FREE!">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://cyberarenagame.web.app">
-    <meta property="og:image" content="https://cyberarenagame.web.app/og-image.png">
+    <meta property="og:url" content="https://cyber-arena-game.web.app">
+    <meta property="og:image" content="https://cyber-arena-game.web.app/og-image.png">
     
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2306060c%22/><text y=%22.85em%22 x=%225%22 font-size=%2275%22 fill=%22%2300ff87%22>🎮</text></svg>">
     <!-- Global site tag (gtag.js) - Google Analytics -->
@@ -42,6 +42,21 @@
 <body class="theme-dark">
     <div class="cyber-grid"></div>
 
+    <!-- PWA Install Prompt Banner -->
+    <div id="pwaInstallBanner" style="display:none; position:fixed; bottom:0; left:0; width:100%; background:linear-gradient(135deg,rgba(0,255,135,0.15),rgba(96,239,255,0.1)); backdrop-filter:blur(10px); border-top:1px solid rgba(0,255,135,0.25); padding:12px 20px; z-index:9999; box-sizing:border-box; display:none; align-items:center; justify-content:space-between; gap:12px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:22px;">📲</span>
+            <div>
+                <div style="font-weight:700;font-size:13px;color:#fff;">Add Cyber Arena to your Home Screen!</div>
+                <div style="font-size:11px;color:#8a8ab0;">Play instantly like a native app — no App Store needed.</div>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-shrink:0;">
+            <button onclick="installPWA()" style="background:linear-gradient(135deg,#00ff87,#60efff);color:#06060c;border:none;padding:8px 16px;border-radius:20px;font-weight:800;font-size:12px;cursor:pointer;letter-spacing:0.5px;">Install</button>
+            <button onclick="dismissPWABanner()" style="background:rgba(255,255,255,0.07);color:#8a8ab0;border:1px solid rgba(255,255,255,0.1);padding:8px 12px;border-radius:20px;font-size:12px;cursor:pointer;">✕</button>
+        </div>
+    </div>
+
     <!-- Authentication Screen (Firebase Auth or Local Fallback) -->
     <div class="screen" id="loginScreen">
         <div class="login-card glass-panel" style="max-width: 440px; width: 100%; margin: 20px; box-sizing: border-box;">
@@ -60,7 +75,11 @@
                 <input type="text" id="loginUsername" placeholder="e.g. cyber_player" style="margin-bottom: 15px; font-weight: 500; width: 100%;">
                 
                 <div style="font-size: 12px; color: #8a8ab0; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Password</div>
-                <input type="password" id="loginPassword" placeholder="••••••••" style="margin-bottom: 25px; font-weight: 500; width: 100%;">
+                <input type="password" id="loginPassword" placeholder="••••••••" style="margin-bottom: 10px; font-weight: 500; width: 100%;">
+                
+                <div style="text-align:right; margin-bottom:20px;">
+                    <a href="#" onclick="sendForgotPassword(); return false;" style="font-size:12px; color:#60efff; text-decoration:none; font-weight:600;">Forgot Password?</a>
+                </div>
                 
                 <button id="loginBtn" class="btn-cyber" style="width: 100%;" onclick="submitLogin()">Sign In</button>
             </div>
@@ -84,12 +103,12 @@
         </div>
     </div>
 
-    <!-- Mock SMS Toast Alert -->
-    <div class="mock-sms-toast" id="mockSmsToast">
+    <!-- OTP Toast (hidden by default, only shown in offline dev fallback) -->
+    <div class="mock-sms-toast" id="mockSmsToast" style="display:none;">
         <div class="mock-sms-icon">✉</div>
         <div>
-            <strong style="color: #00ff87; font-size: 13px;">[MOCK SMS SERVICE]</strong>
-            <div style="color: white; font-size: 15px; font-weight: bold; margin-top: 2px;">Your OTP Code: <span id="toastOtpCode" style="color: #60efff;">0000</span></div>
+            <strong style="color: #00ff87; font-size: 13px;">Verification Code</strong>
+            <div style="color: white; font-size: 15px; font-weight: bold; margin-top: 2px;">Your OTP: <span id="toastOtpCode" style="color: #60efff;">0000</span></div>
         </div>
     </div>
 
@@ -98,9 +117,14 @@
         <div class="lobby-header">
             <div style="display:flex;align-items:center;gap:12px;">
                 <div class="logo-text" style="font-size: 32px;">CYBER ARENA</div>
-                <div id="activePill">247 online</div>
+                <div id="activePill" style="display:flex;align-items:center;gap:5px;">
+                    <span style="width:8px;height:8px;border-radius:50%;background:#00ff87;display:inline-block;animation:livePulse 1.8s ease-in-out infinite;"></span>
+                    <span>Live</span>
+                </div>
             </div>
             <div class="header-wallet">
+                <!-- Invite Friends Button -->
+                <button id="inviteFriendsBtn" onclick="inviteFriends()" style="padding:8px 16px;background:linear-gradient(135deg,#ff007f,#9b59b6);color:#fff;border:none;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:0.5px;white-space:nowrap;">📤 Invite</button>
                 <!-- Synthwave Jukebox Controls -->
                 <div class="jukebox-controls glass-panel" style="display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 40px; box-shadow: none; font-size: 13px; font-weight: bold; border-color: rgba(var(--neon-primary-rgb), 0.2);">
                     <span style="color: var(--text-muted); cursor: default; margin-right: 4px; font-size: 11px; letter-spacing: 0.5px;">📻 JUKEBOX:</span>
@@ -216,14 +240,13 @@
             <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Spin the neon wheel daily to win free credits or play passes!</p>
             
             <div style="position: relative; width: min(75vw, 280px); height: min(75vw, 280px); margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
-                <div style="position: absolute; top: -10px; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 25px solid #ff007f; filter: drop-shadow(0 0 8px #ff007f); z-index: 10;"></div>
+                <div style="position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 25px solid #ff007f; filter: drop-shadow(0 0 8px #ff007f); z-index: 10;"></div>
                 <canvas id="spinWheelCanvas" width="280" height="280" style="width: min(75vw, 280px); height: min(75vw, 280px); filter: drop-shadow(0 0 15px rgba(96, 239, 255, 0.25));"></canvas>
             </div>
 
             <button id="spinWheelBtn" class="pay-btn" style="margin-top: 5px;" onclick="spinWheel()">SPIN NOW</button>
             <div id="spinCooldownMsg" style="display: none; color: #ff007f; font-weight: bold; font-size: 14px; margin-top: 15px; letter-spacing: 0.5px;">Next spin in 24h 00m</div>
             
-            <button class="btn-secondary" style="width: auto; padding: 6px 14px; font-size: 11px; border-radius: 20px; border-color: rgba(255,255,255,0.08); margin-top: 15px;" onclick="devResetSpinCooldown()">⚡ Reset Cooldown (Dev)</button>
             <button class="pay-cancel" onclick="closeSpinModal()" style="border-radius: 40px; margin-top: 15px; width: 100%;">Close</button>
         </div>
     </div>
@@ -347,6 +370,79 @@
 
         // Initialize lobby
         autoLoginCheck();
+
+        // Forgot Password
+        function sendForgotPassword() {
+            const emailInput = document.getElementById('loginUsername').value.trim();
+            if (!emailInput || !emailInput.includes('@')) {
+                showCyberToast('Enter Email First', 'Please type your email address in the username field, then click Forgot Password.', 'warning');
+                return;
+            }
+            if (typeof firebase !== 'undefined' && firebase.apps.length > 0) {
+                const actionCodeSettings = {
+                    url: 'https://cyber-arena-game.web.app',
+                    handleCodeInApp: false
+                };
+                firebase.auth().sendPasswordResetEmail(emailInput, actionCodeSettings)
+                    .then(() => {
+                        showCyberToast('Reset Email Sent ✅', 'Check your inbox (not spam!) for a password reset link from Cyber Arena.', 'success');
+                    })
+                    .catch(err => {
+                        showCyberToast('Error', err.message, 'danger');
+                    });
+            } else {
+                showCyberToast('Firebase Not Active', 'Password reset requires a connected account.', 'warning');
+            }
+        }
+
+        // Invite Friends via Web Share API
+        async function inviteFriends() {
+            const profile = loggedInUser ? getLocalUserData(loggedInUser) : null;
+            const refCode = profile ? (profile.referralCode || ('CYBER-' + (loggedInUser || 'ARENA').substring(0, 4).toUpperCase())) : 'CYBER-ARENA';
+            const shareText = `Hey! I'm playing Chess, Ludo & Carrom on Cyber Arena 🎮🔥 It's free to join — use my referral code ${refCode} to get +5 bonus credits when you sign up! Play here: https://cyber-arena-game.web.app`;
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: '🎮 Cyber Arena — Join & Win Credits!', text: shareText, url: 'https://cyber-arena-game.web.app' });
+                } catch (e) { /* user cancelled */ }
+            } else {
+                navigator.clipboard.writeText(shareText).then(() => {
+                    showCyberToast('Link Copied! 📋', 'Invite message copied to clipboard. Share it with your friends!', 'success');
+                }).catch(() => {
+                    showCyberToast('Share Link', 'https://cyber-arena-game.web.app', 'info');
+                });
+            }
+        }
+
+        // PWA Install Prompt
+        let deferredPWAPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPWAPrompt = e;
+            if (!localStorage.getItem('pwa_banner_dismissed')) {
+                const banner = document.getElementById('pwaInstallBanner');
+                if (banner) banner.style.display = 'flex';
+            }
+        });
+        function installPWA() {
+            const banner = document.getElementById('pwaInstallBanner');
+            if (banner) banner.style.display = 'none';
+            if (deferredPWAPrompt) {
+                deferredPWAPrompt.prompt();
+                deferredPWAPrompt.userChoice.then(() => { deferredPWAPrompt = null; });
+            }
+        }
+        function dismissPWABanner() {
+            const banner = document.getElementById('pwaInstallBanner');
+            if (banner) banner.style.display = 'none';
+            localStorage.setItem('pwa_banner_dismissed', '1');
+        }
     </script>
+
+    <style>
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(0,255,135,0.5); }
+            50% { opacity: 0.7; transform: scale(1.3); box-shadow: 0 0 0 4px rgba(0,255,135,0); }
+        }
+    </style>
 </body>
 </html>

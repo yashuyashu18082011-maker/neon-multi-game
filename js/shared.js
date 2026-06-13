@@ -546,6 +546,61 @@
                             credits: profile.credits
                         });
                         
+                        // Setup global real-time Firestore listener to auto-update credits and subExpiry
+                        if (userUnsubscribe) {
+                            userUnsubscribe();
+                            userUnsubscribe = null;
+                        }
+                        userUnsubscribe = db.collection('users').doc(user.uid).onSnapshot(doc => {
+                            if (doc.exists) {
+                                const data = doc.data();
+                                const firestoreCredits = data.credits;
+                                const firestoreSubExpiry = data.subExpiry;
+                                const firestoreLastSpinTime = data.lastSpinTime;
+                                
+                                let prof = getLocalUserData(username);
+                                let changed = false;
+                                
+                                if (firestoreCredits !== undefined && firestoreCredits !== prof.credits) {
+                                    prof.credits = firestoreCredits;
+                                    userCredits = firestoreCredits;
+                                    changed = true;
+                                }
+                                if (firestoreSubExpiry !== undefined && firestoreSubExpiry !== prof.subExpiry) {
+                                    prof.subExpiry = firestoreSubExpiry;
+                                    subExpiry = firestoreSubExpiry;
+                                    changed = true;
+                                }
+                                if (firestoreLastSpinTime !== undefined && firestoreLastSpinTime !== prof.lastSpinTime) {
+                                    prof.lastSpinTime = firestoreLastSpinTime;
+                                    changed = true;
+                                }
+                                
+                                if (changed) {
+                                    saveLocalUserData(username, prof);
+                                    
+                                    // Highlight/animate credit display if it changed and element is on page
+                                    let cEl = document.getElementById('profileCredits') || document.getElementById('lobbyCredits');
+                                    if (cEl) {
+                                        cEl.style.transition = 'color 0.3s, transform 0.3s';
+                                        cEl.style.color = '#00ff87';
+                                        cEl.style.transform = 'scale(1.2)';
+                                        setTimeout(() => { cEl.style.transform = 'scale(1)'; }, 400);
+                                    }
+                                    
+                                    if (typeof updateProfileUI === 'function') {
+                                        updateProfileUI();
+                                    }
+                                    if (typeof updateSpinCooldownUI === 'function') {
+                                        updateSpinCooldownUI();
+                                    }
+                                    checkPendingPayments(user.uid, user.email);
+                                }
+                            }
+                        }, err => {
+                            console.warn("Firestore snapshot listener error:", err);
+                        });
+                        
                         // Smooth fade-out animation on login screen (Firebase auth state)
                         const lsEl = document.getElementById('loginScreen');
                         if (lsEl) {
@@ -565,10 +620,15 @@
                         if (typeof startRealTimeVerificationPolling === 'function') {
                             startRealTimeVerificationPolling();
                         }
+                    } else {
+                        if (userUnsubscribe) {
+                            userUnsubscribe();
+                            userUnsubscribe = null;
+                        }
                     }
                 });
 
-                if (useRealSMS) {
+                if (useRealSMS && document.getElementById('sendOtpBtn')) {
                     window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('sendOtpBtn', {
                         'size': 'invisible'
                     });
@@ -638,6 +698,10 @@
             profile.credits = (profile.credits || 0) + 2;
             saveLocalUserData(loggedInPhone, profile);
             userCredits = profile.credits;
+            
+            // Sync to Firestore
+            syncCreditsToFirestore(userCredits, profile.subExpiry);
+            
             updateProfileUI();
         }
 
@@ -1029,6 +1093,245 @@
             this.playTone(800, 'sine', 0.05);
         };
 
+        function syncCreditsToFirestore(credits, subExpiryVal, lastSpinTimeVal) {
+            if (db && typeof firebase !== 'undefined' && firebase.apps.length > 0) {
+                let au = firebase.auth().currentUser;
+                let uid = au ? au.uid : (loggedInUser ? 'user_' + loggedInUser : null);
+                if (uid) {
+                    let updateData = { credits: credits };
+                    if (subExpiryVal !== undefined) {
+                        updateData.subExpiry = subExpiryVal;
+                    }
+                    if (lastSpinTimeVal !== undefined) {
+                        updateData.lastSpinTime = lastSpinTimeVal;
+                    }
+                    db.collection('users').doc(uid).set(updateData, { merge: true })
+                        .catch(e => console.warn('[Sync Credits]', e));
+                }
+            }
+        }
+
+        function drawSpinWheel() {
+            const canvas = document.getElementById('spinWheelCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            const cx = width / 2;
+            const cy = height / 2;
+            const radius = width / 2 - 10;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const arcSize = (2 * Math.PI) / spinSectors.length;
+
+            // Draw sectors
+            spinSectors.forEach((sector, i) => {
+                const angle = wheelRotation + i * arcSize;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, radius, angle, angle + arcSize);
+                ctx.closePath();
+                ctx.fillStyle = sector.color;
+                ctx.fill();
+
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 13px 'Space Grotesk', sans-serif";
+                ctx.shadowColor = "rgba(0,0,0,0.8)";
+                ctx.shadowBlur = 4;
+                ctx.fillText(sector.label, radius - 15, 0);
+                ctx.restore();
+            });
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = "#60efff";
+            ctx.lineWidth = 4;
+            ctx.shadowColor = "#60efff";
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 25, 0, 2 * Math.PI);
+            ctx.fillStyle = "#141226";
+            ctx.strokeStyle = "#60efff";
+            ctx.lineWidth = 3;
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ff007f";
+            ctx.font = "bold 16px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("🎁", cx, cy);
+        }
+
+        function openSpinModal() {
+            if (!loggedInPhone) return;
+            const modal = document.getElementById('dailySpinModal');
+            if (!modal) return;
+            modal.style.display = 'flex';
+            drawSpinWheel();
+            updateSpinCooldownUI();
+        }
+
+        function closeSpinModal() {
+            if (isSpinning) return;
+            const modal = document.getElementById('dailySpinModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function updateSpinCooldownUI() {
+            let profile = getLocalUserData(loggedInPhone);
+            let lastSpin = profile.lastSpinTime || 0;
+            let timeDiff = Date.now() - lastSpin;
+            let cooldown = 24 * 60 * 60 * 1000;
+
+            let btn = document.getElementById('spinWheelBtn');
+            let msg = document.getElementById('spinCooldownMsg');
+            if (!btn || !msg) return;
+
+            if (timeDiff < cooldown) {
+                btn.style.display = 'none';
+                msg.style.display = 'block';
+                
+                let remaining = cooldown - timeDiff;
+                let hours = Math.floor(remaining / (60 * 60 * 1000));
+                let minutes = Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000));
+                msg.innerText = `Next spin in ${hours}h ${minutes}m`;
+            } else {
+                btn.style.display = 'block';
+                btn.disabled = false;
+                btn.innerText = "SPIN NOW";
+                msg.style.display = 'none';
+            }
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            
+            let profile = getLocalUserData(loggedInPhone);
+            let lastSpin = profile.lastSpinTime || 0;
+            let timeDiff = Date.now() - lastSpin;
+            let cooldown = 24 * 60 * 60 * 1000;
+
+            if (timeDiff < cooldown) {
+                showCyberToast("Cooldown Active", "You can only spin once every 24 hours.", "warning");
+                return;
+            }
+
+            isSpinning = true;
+            CyberSynth.playClick();
+            
+            let btn = document.getElementById('spinWheelBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = "SPINNING...";
+            }
+
+            let chosenIndex = 0;
+            let r = Math.random();
+            if (r < 0.35) chosenIndex = 1;
+            else if (r < 0.65) chosenIndex = 3;
+            else if (r < 0.85) chosenIndex = 2;
+            else if (r < 0.93) chosenIndex = 4;
+            else if (r < 0.97) chosenIndex = 5;
+            else chosenIndex = 0;
+
+            const arcSize = (2 * Math.PI) / spinSectors.length;
+            const targetRotation = (1.5 * Math.PI) - (chosenIndex * arcSize + arcSize / 2);
+
+            let totalSpins = 6;
+            let currentRotation = wheelRotation % (2 * Math.PI);
+            let startRot = wheelRotation;
+            let finalRot = startRot + (totalSpins * 2 * Math.PI) + (targetRotation - currentRotation);
+
+            let duration = 4000;
+            let startTime = Date.now();
+
+            function animateSpin() {
+                let now = Date.now();
+                let elapsed = now - startTime;
+                let t = elapsed / duration;
+
+                if (t >= 1) {
+                    wheelRotation = finalRot;
+                    drawSpinWheel();
+                    isSpinning = false;
+                    resolveSpinResult(chosenIndex);
+                } else {
+                    let ease = 1 - Math.pow(1 - t, 3);
+                    wheelRotation = startRot + (finalRot - startRot) * ease;
+                    drawSpinWheel();
+
+                    let currentSector = Math.floor(((wheelRotation + Math.PI/2) % (2 * Math.PI)) / arcSize);
+                    if (window.lastTickSector !== currentSector) {
+                        window.lastTickSector = currentSector;
+                        CyberSynth.playClick();
+                    }
+
+                    spinAnimationId = requestAnimationFrame(animateSpin);
+                }
+            }
+
+            window.lastTickSector = -1;
+            animateSpin();
+        }
+
+        function resolveSpinResult(index) {
+            let sector = spinSectors[index];
+            let profile = getLocalUserData(loggedInPhone);
+
+            profile.lastSpinTime = Date.now();
+
+            let toastMsg = "";
+            let toastType = "info";
+
+            if (sector.value > 0) {
+                toastType = "success";
+                if (sector.isPass) {
+                    let currentSub = profile.subExpiry || 0;
+                    let start = Math.max(Date.now(), currentSub);
+                    profile.subExpiry = start + (24 * 60 * 60 * 1000);
+                    toastMsg = `You won a 1-Day Premium Play Pass!`;
+                } else {
+                    profile.credits = (profile.credits || 0) + sector.value;
+                    toastMsg = `You won +${sector.value} Free Game Credit(s)!`;
+                }
+                CyberSynth.playVictory();
+            } else {
+                toastType = "danger";
+                toastMsg = "Better luck next time! Try again tomorrow.";
+                CyberSynth.playWarning();
+            }
+
+            saveLocalUserData(loggedInPhone, profile);
+            userCredits = profile.credits || 0;
+            subExpiry = profile.subExpiry || 0;
+
+            // Sync to Firestore to prevent overwrite by snapshot listener
+            syncCreditsToFirestore(userCredits, subExpiry, profile.lastSpinTime);
+
+            if (typeof updateProfileUI === 'function') {
+                updateProfileUI();
+            }
+
+            showCyberToast("Spin Result", toastMsg, toastType);
+            updateSpinCooldownUI();
+        }
+
+
+
         
 
         
@@ -1079,7 +1382,13 @@
             localStorage.removeItem('slitherLoggedInPhone');
             loggedInUser = null;
             loggedInPhone = null;
-            // On game pages there is no #startScreen/#loginScreen \u2014 redirect to lobby
+            
+            if (userUnsubscribe) {
+                userUnsubscribe();
+                userUnsubscribe = null;
+            }
+            
+            // On game pages there is no #startScreen/#loginScreen — redirect to lobby
             let startEl = document.getElementById('startScreen');
             let loginEl = document.getElementById('loginScreen');
             if (startEl && loginEl) {
@@ -1504,9 +1813,14 @@
     }
     function copyReferralCode() {
         const code=document.getElementById('myReferralCode')?.textContent||'';
-        const txt='🎮 Join me on Cyber Arena!\nPlay Chess, Ludo & Carrom — win real credits!\n\nUse my code *'+code+'* when you sign up → +5 FREE bonus credits!\n\n👉 https://cyberarenagame.web.app';
+        const txt='🎮 Join me on Cyber Arena!\nPlay Chess, Ludo & Carrom — win real credits!\n\nUse my code *'+code+'* when you sign up → +5 FREE bonus credits!\n\n👉 https://cyber-arena-game.web.app';
         if (navigator.share) { navigator.share({title:'Join Cyber Arena!',text:txt}).catch(()=>_clipCopy(txt)); }
         else { _clipCopy(txt); }
+    }
+    function shareReferralWhatsApp() {
+        const code=document.getElementById('myReferralCode')?.textContent||'';
+        const msg=encodeURIComponent('🎮 Join me on *Cyber Arena*! Play Chess, Ludo & Carrom and win real credits!\n\nUse my code *'+code+'* to get +5 FREE bonus credits when you sign up 🎁\n\n👉 https://cyber-arena-game.web.app');
+        window.open('https://wa.me/?text='+msg,'_blank');
     }
     function _clipCopy(text) {
         navigator.clipboard.writeText(text).then(()=>{
@@ -1534,13 +1848,14 @@
     // 🟢 ACTIVE PLAYERS COUNTER
     function updateActivePlayers() {
         const pill=document.getElementById('activePill');
-        if (!db) { if(pill) pill.textContent='47 online'; return; }
+        if (!db) { if(pill) { const span=pill.querySelector('span:last-child'); if(span) span.textContent='47 online'; } return; }
         const authU=(typeof firebase!=='undefined'&&firebase.apps.length>0)?firebase.auth().currentUser:null;
         const uid=authU?authU.uid:('anon_'+Math.random().toString(36).substring(2,8));
         db.collection('presence').doc(uid).set({online:true,lastSeen:Date.now(),username:loggedInUser||'Player'},{merge:true}).catch(()=>{});
         db.collection('presence').where('lastSeen','>',Date.now()-600000).get().then(snap=>{
-            if(pill) pill.textContent=Math.max(snap.size,1)+' online';
-        }).catch(()=>{ if(pill) pill.textContent='🟢 Live'; });
+            const count=Math.max(snap.size,1);
+            if(pill) { const span=pill.querySelector('span:last-child'); if(span) span.textContent=count+' online'; else pill.textContent=count+' online'; }
+        }).catch(()=>{ if(pill) { const span=pill.querySelector('span:last-child'); if(span) span.textContent='Live'; } });
     }
     setInterval(updateActivePlayers,5*60*1000);
 
@@ -1548,8 +1863,8 @@
     function setWhatsAppShare(gameType,won,scoreInfo) {
         const btn=document.getElementById('waShareBtn'); if(!btn) return;
         const msg=won
-            ?`🏆 I just WON at ${gameType} on Cyber Arena! 🎮\n${scoreInfo||''}\nCan you beat me? 👉 https://cyberarenagame.web.app\n#CyberArena #${gameType}`
-            :`🎮 Just played ${gameType} on Cyber Arena!\nThink you can beat me? Try now! 👉 https://cyberarenagame.web.app\n#CyberArena`;
+            ?`🏆 I just WON at ${gameType} on Cyber Arena! 🎮\n${scoreInfo||''}\nCan you beat me? 👉 https://cyber-arena-game.web.app\n#CyberArena #${gameType}`
+            :`🎮 Just played ${gameType} on Cyber Arena!\nThink you can beat me? Try now! 👉 https://cyber-arena-game.web.app\n#CyberArena`;
         btn.href='https://wa.me/?text='+encodeURIComponent(msg);
         btn.style.display='inline-flex';
     }

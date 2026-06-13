@@ -1,7 +1,7 @@
 // Cyber Arena Service Worker v1.0
 // Caches the app shell for fast loads and basic offline support
 
-const CACHE_NAME = 'cyber-arena-v2';
+const CACHE_NAME = 'cyber-arena-v3';
 const SHELL_URLS = [
   '/',
   '/index.html',
@@ -46,17 +46,24 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Cache-first for same-origin static assets
-  // Cache-first for same-origin static assets
   if (url.origin === self.location.origin) {
-    // For localhost development, use network-first to avoid caching stale scripts/HTML
-    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    // Network-First for HTML, JS, and CSS files so updates are loaded immediately when online
+    if (url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname === '/') {
       event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request))
+        fetch(event.request)
+          .then(res => {
+            if (res.ok) {
+              const clone = res.clone();
+              caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
+            }
+            return res;
+          })
+          .catch(() => caches.match(event.request))
       );
       return;
     }
 
+    // Cache-First for other static assets (images, fonts, etc.)
     event.respondWith(
       caches.match(event.request).then(cached => {
         if (cached) return cached;

@@ -40,37 +40,11 @@ function updateProfileUI() {
                 }
             }
 
-            // Setup real-time Firestore listener to auto-update credits when admin approves payment
-            if (db && typeof firebase !== 'undefined' && firebase.apps.length > 0) {
-                let au = firebase.auth().currentUser;
-                if (au && !window._firestoreCreditListenerActive) {
-                    window._firestoreCreditListenerActive = true;
-                    db.collection('users').doc(au.uid).onSnapshot(doc => {
-                        if (doc.exists) {
-                            const firestoreCredits = doc.data().credits;
-                            if (firestoreCredits !== undefined && firestoreCredits !== userCredits) {
-                                // Admin updated credits — apply it!
-                                userCredits = firestoreCredits;
-                                let profile = getLocalUserData(loggedInUser);
-                                profile.credits = firestoreCredits;
-                                saveLocalUserData(loggedInUser, profile);
-                                let cEl = document.getElementById('profileCredits');
-                                if (cEl) {
-                                    cEl.innerText = `${firestoreCredits} CR`;
-                                    // Flash animation
-                                    cEl.style.transition = 'color 0.3s, transform 0.3s';
-                                    cEl.style.color = '#00ff87';
-                                    cEl.style.transform = 'scale(1.2)';
-                                    setTimeout(() => { cEl.style.transform = 'scale(1)'; }, 400);
-                                }
-                                // Dismiss pending banner if credits were added
-                                checkPendingPayments(au.uid, au.email);
-                            }
-                        }
-                    }, () => {});
-                }
-            }
+
         }
+
+// Track last time we sent a verification email to prevent spam
+let _lastVerifSend = 0;
 
 function sendVerificationEmail() {
             if (!loggedInUser) return;
@@ -82,38 +56,64 @@ function sendVerificationEmail() {
                 return;
             }
 
+            // Prevent spamming — Firebase blocks if you send too many in a short time
+            const now = Date.now();
+            if (now - _lastVerifSend < 60000) {
+                const remaining = Math.ceil((60000 - (now - _lastVerifSend)) / 1000);
+                showCyberToast("Please Wait", `You can request another verification email in ${remaining}s.`, "warning");
+                return;
+            }
+
             if (typeof firebase !== 'undefined' && firebase.apps.length > 0 && firebaseConfig.apiKey !== "YOUR_API_KEY") {
                 let user = firebase.auth().currentUser;
-                if (user) {
-                    user.sendEmailVerification()
-                        .then(() => {
-                            showCyberToast("Verification Sent", "Verification email sent to " + email, "success");
-                            startRealTimeVerificationPolling();
-                        })
-                        .catch(error => {
-                            showCyberToast("Error", error.message, "error");
-                        });
+                if (!user) {
+                    showCyberToast("Not Signed In", "Please go back to the lobby and sign in again.", "warning");
+                    return;
                 }
+                if (user.emailVerified) {
+                    showCyberToast("Already Verified ✔", "Your email is already verified!", "success");
+                    updateProfileUI();
+                    return;
+                }
+                _lastVerifSend = now;
+                // Do NOT pass actionCodeSettings with a URL unless that URL is in Firebase's
+                // authorized domains list — it causes "auth/unauthorized-continue-uri" errors.
+                user.sendEmailVerification()
+                    .then(() => {
+                        showCyberToast("Verification Sent ✉️", "Check your inbox at " + email + " — look in spam if you don't see it within 2 minutes.", "success");
+                        startRealTimeVerificationPolling();
+                    })
+                    .catch(error => {
+                        // Give user-friendly messages instead of raw Firebase codes
+                        if (error.code === 'auth/too-many-requests') {
+                            showCyberToast("Too Many Requests", "Firebase has temporarily limited requests from this device. Please wait 15–30 minutes and try again.", "warning");
+                        } else if (error.code === 'auth/unauthorized-continue-uri') {
+                            // Domain not whitelisted — retry without settings
+                            user.sendEmailVerification()
+                                .then(() => showCyberToast("Verification Sent ✉️", "Check your inbox at " + email + ".", "success"))
+                                .catch(e2 => showCyberToast("Send Failed", e2.message, "danger"));
+                        } else {
+                            showCyberToast("Send Failed", error.message, "danger");
+                        }
+                    });
             } else {
                 // Simulated offline flow
                 let mockLink = window.location.origin + window.location.pathname + "?verify_email=" + encodeURIComponent(email);
-                
-                let modalHtml = `
+                document.body.insertAdjacentHTML('beforeend', `
                     <div id="mockEmailModal" class="modal-overlay" style="display:flex; z-index:9999;">
                         <div class="payment-container glass-panel" style="max-width:480px; padding:30px; border-color:#00ff87; text-align:center;">
                             <div style="font-size:40px; margin-bottom:15px;">✉️</div>
-                            <h3 style="margin-bottom:10px; color:#00ff87;">[MOCK EMAIL SERVICE]</h3>
+                            <h3 style="margin-bottom:10px; color:#00ff87;">Email Verification</h3>
                             <p style="font-size:14px; color:#8a8ab0; margin-bottom:20px; line-height:1.5;">
-                                A simulated verification email has been sent to <strong>${email}</strong>.<br><br>
-                                Click the button below to simulate opening the link inside the email, which will redirect you back and verify your address.
+                                A verification link has been prepared for <strong>${email}</strong>.<br><br>
+                                Click the button below to verify your address.
                             </p>
-                            <a href="${mockLink}" class="btn-cyber" style="display:inline-block; text-decoration:none; padding:10px 25px; margin-bottom:15px; border-radius:30px; text-transform:uppercase; font-size:13px; font-weight:bold; letter-spacing:1px;" onclick="document.getElementById('mockEmailModal').remove();">🔗 Click to Verify Email</a>
+                            <a href="${mockLink}" class="btn-cyber" style="display:inline-block; text-decoration:none; padding:10px 25px; margin-bottom:15px; border-radius:30px; text-transform:uppercase; font-size:13px; font-weight:bold; letter-spacing:1px;" onclick="document.getElementById('mockEmailModal').remove();">🔗 Verify Email</a>
                             <br>
                             <button class="pay-cancel" onclick="document.getElementById('mockEmailModal').remove();" style="border-radius:30px; padding:8px 20px;">Close</button>
                         </div>
                     </div>
-                `;
-                document.body.insertAdjacentHTML('beforeend', modalHtml);
+                `);
             }
         }
 
@@ -348,17 +348,75 @@ function checkVerificationQueryParams() {
             }
         }
 
-// Init and check verification query params
-checkVerificationQueryParams();
-updateProfileUI();
+// ── Profile Page Initialisation ──────────────────────────────────────────────
+// We MUST wait for Firebase onAuthStateChanged before populating the UI,
+// otherwise loggedInUser is null and everything shows "CYBER-????" / blanks.
 
-// Check if open_payment query parameter is present to open the buy credits modal automatically
 function checkOpenPaymentQueryParam() {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('open_payment') === 'true') {
-        openPayment();
+        if (typeof openPayment === 'function') openPayment();
         const newUrl = window.location.pathname + window.location.search.replace(/[?&]open_payment=true/, '').replace(/^&/, '?');
         window.history.replaceState({}, document.title, newUrl);
     }
 }
-checkOpenPaymentQueryParam();
+
+function _initProfilePage() {
+    checkVerificationQueryParams();
+    updateProfileUI();
+    checkOpenPaymentQueryParam();
+    // Trigger referral code + achievements for the profile page
+    // (finalizeLogin is not called here since there is no #startScreen)
+    if (typeof firebase !== 'undefined' && firebase.apps.length > 0) {
+        const authUser = firebase.auth().currentUser;
+        if (authUser && loggedInUser) {
+            if (typeof displayReferralCode === 'function') {
+                displayReferralCode(authUser.uid, loggedInUser);
+            }
+            if (typeof renderAchievements === 'function') {
+                renderAchievements(authUser.uid);
+            }
+            if (typeof startRealTimeVerificationPolling === 'function') {
+                startRealTimeVerificationPolling();
+            }
+        }
+    } else {
+        // Offline fallback — still display referral code using username
+        if (loggedInUser && typeof displayReferralCode === 'function') {
+            displayReferralCode('user_' + loggedInUser, loggedInUser);
+        }
+    }
+}
+
+// If Firebase is available, wait for auth state; otherwise run immediately from localStorage
+if (typeof firebase !== 'undefined' && firebase.apps.length > 0) {
+    // Guard: if currentUser is already known (fast path after hard reload), init now
+    const _existingUser = firebase.auth().currentUser;
+    if (_existingUser) {
+        loggedInUser = loggedInUser || _existingUser.displayName || _existingUser.email.split('@')[0];
+        _initProfilePage();
+    } else {
+        // Auth state not yet resolved — wait for the callback (normal first-visit flow)
+        firebase.auth().onAuthStateChanged(function(user) {
+            if (user) {
+                // Ensure loggedInUser is set (shared.js may have already done this, but be safe)
+                if (!loggedInUser) {
+                    loggedInUser = user.displayName || user.email.split('@')[0];
+                    localStorage.setItem('slitherLoggedInUser', loggedInUser);
+                }
+                _initProfilePage();
+            } else {
+                // Not authenticated — redirect to lobby login
+                window.location.href = '../index.html';
+            }
+        });
+    }
+} else {
+    // No Firebase — use localStorage session (offline/local mode)
+    if (loggedInUser) {
+        _initProfilePage();
+    } else {
+        window.location.href = '../index.html';
+    }
+}
+

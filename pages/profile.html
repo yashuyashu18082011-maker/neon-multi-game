@@ -61,7 +61,8 @@
                 <div style="font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;">🔗 Your Referral Code</div>
                 <div class="referral-box">
                     <span class="referral-code-text" id="myReferralCode">CYBER-????</span>
-                    <button class="btn-copy-ref" onclick="copyReferralCode()">📋 Copy & Share</button>
+                    <button class="btn-copy-ref" onclick="copyReferralCode()">📋 Copy</button>
+                    <button class="btn-copy-ref" onclick="shareReferralWhatsApp()" style="background:linear-gradient(135deg,#25d366,#128c7e); margin-left:4px;">📤 Share</button>
                 </div>
             </div>
             <!-- Pending Payment Banner -->
@@ -201,14 +202,13 @@
             <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Spin the neon wheel daily to win free credits or play passes!</p>
             
             <div style="position: relative; width: min(75vw, 280px); height: min(75vw, 280px); margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
-                <div style="position: absolute; top: -10px; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 25px solid #ff007f; filter: drop-shadow(0 0 8px #ff007f); z-index: 10;"></div>
+                <div style="position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 25px solid #ff007f; filter: drop-shadow(0 0 8px #ff007f); z-index: 10;"></div>
                 <canvas id="spinWheelCanvas" width="280" height="280" style="width: min(75vw, 280px); height: min(75vw, 280px); filter: drop-shadow(0 0 15px rgba(96, 239, 255, 0.25));"></canvas>
             </div>
 
             <button id="spinWheelBtn" class="pay-btn" style="margin-top: 5px;" onclick="spinWheel()">SPIN NOW</button>
             <div id="spinCooldownMsg" style="display: none; color: #ff007f; font-weight: bold; font-size: 14px; margin-top: 15px; letter-spacing: 0.5px;">Next spin in 24h 00m</div>
             
-            <button class="btn-secondary" style="width: auto; padding: 6px 14px; font-size: 11px; border-radius: 20px; border-color: rgba(255,255,255,0.08); margin-top: 15px;" onclick="devResetSpinCooldown()">⚡ Reset Cooldown (Dev)</button>
             <button class="pay-cancel" onclick="closeSpinModal()" style="border-radius: 40px; margin-top: 15px; width: 100%;">Close</button>
         </div>
     </div>
