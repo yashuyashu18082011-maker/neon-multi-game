@@ -8,6 +8,14 @@
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MMMZ7ZYWC9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MMMZ7ZYWC9');
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -261,13 +269,9 @@ canvas.chart{width:100%;height:130px;display:block}
 <div id="lock">
   <div class="lock-glow">⚙️</div>
   <div class="lock-title">Command Center</div>
-  <div class="lock-sub">Admin access only — local machine</div>
-  <div class="lock-row">
-    <input type="password" id="pwIn" placeholder="password" onkeydown="if(event.key==='Enter')unlock()">
-    <button onclick="unlock()">Unlock →</button>
-  </div>
-  <div class="lock-err" id="lockErr"></div>
-  <div class="lock-hint">Cyber Arena · Admin v3.0</div>
+  <div class="lock-sub">Verifying admin credentials...</div>
+  <div class="lock-err" id="lockErr" style="margin-top: 20px; font-weight: bold; font-family: 'Space Grotesk', sans-serif; min-height: 20px;">Checking authentication session...</div>
+  <div class="lock-hint">Cyber Arena · Deployed Security v3.0</div>
 </div>
 
 <!-- APP -->
@@ -330,6 +334,9 @@ canvas.chart{width:100%;height:130px;display:block}
       </div>
 
       <div class="sidebar-bottom">
+        <a class="nav-item" href="../index.html" style="margin-bottom: 8px; color: var(--r); border: 1px solid rgba(255, 51, 85, 0.15); background: rgba(255, 51, 85, 0.05); text-decoration: none;">
+          <span class="nav-icon">🚪</span>Exit to Lobby
+        </a>
         <div style="font-size:10px;color:var(--muted);padding:8px 12px;line-height:1.6">
           <div style="font-weight:700;color:var(--text);margin-bottom:3px">Cyber Arena Admin</div>
           <div id="sbDate"></div>
@@ -549,6 +556,8 @@ canvas.chart{width:100%;height:130px;display:block}
                   <div style="display:flex;gap:8px;flex-direction:column">
                     <button class="btn btn-r" onclick="dangerResetCredits()">Reset ALL User Credits to 0</button>
                     <button class="btn btn-r" onclick="dangerDeleteAllTx()">Delete ALL Transactions</button>
+                    <button class="btn btn-r" onclick="dangerDeleteAllUsers()">Delete ALL User Profiles</button>
+                    <button class="btn btn-r" style="background: linear-gradient(135deg, #ff3355, #ff7700); color: white;" onclick="dangerWipeAllData()">⚡ Complete Startup Reset (Wipe All)</button>
                   </div>
                 </div>
               </div>
@@ -709,25 +718,51 @@ const db = firebase.firestore();
 const auth = firebase.auth();
 
 // ═══════════════════════════════════════════════════════
-//  PASSWORD LOCK
+//  FIREBASE ADMIN SECURITY CHECK
 // ═══════════════════════════════════════════════════════
-const PW_KEY = 'caAdminPw';
-let adminPw = localStorage.getItem(PW_KEY) || 'admin123';
-
-function unlock(){
-  const v = document.getElementById('pwIn').value;
-  if(v === adminPw){
-    document.getElementById('lock').style.display='none';
-    document.getElementById('app').style.display='flex';
-    boot();
-  } else {
-    const e=document.getElementById('lockErr');
-    e.textContent='✗ Wrong password';
-    document.getElementById('pwIn').value='';
-    setTimeout(()=>e.textContent='',2500);
+function showLockStatus(msg, isError = false) {
+  const e = document.getElementById('lockErr');
+  if (e) {
+    e.textContent = msg;
+    e.style.color = isError ? '#ff3355' : '#60efff';
   }
 }
-window.addEventListener('load',()=>document.getElementById('pwIn').focus());
+
+function checkAdminPrivileges(user) {
+  if (!user) {
+    showLockStatus('Access Denied: Not logged in. Redirecting to lobby...', true);
+    setTimeout(() => {
+      window.location.href = '../index.html';
+    }, 3000);
+    return;
+  }
+  
+  showLockStatus('Checking Admin database record...');
+  
+  db.collection('users').doc(user.uid).get().then((doc) => {
+    if (doc.exists && doc.data().isAdmin === true) {
+      showLockStatus('Access Granted. Loading Command Center...', false);
+      setTimeout(() => {
+        document.getElementById('lock').style.display = 'none';
+        document.getElementById('app').style.display = 'flex';
+        boot();
+      }, 800);
+    } else {
+      showLockStatus('Access Denied: You are not configured as an Admin.', true);
+      setTimeout(() => {
+        window.location.href = '../index.html';
+      }, 3000);
+    }
+  }).catch((err) => {
+    console.error("Firestore admin check error:", err);
+    showLockStatus('Verification Error: ' + err.message, true);
+  });
+}
+
+// Bind auth listener
+firebase.auth().onAuthStateChanged((user) => {
+  checkAdminPrivileges(user);
+});
 
 // ═══════════════════════════════════════════════════════
 //  CLOCK
@@ -985,7 +1020,8 @@ function renderTx(){
     const id=tx.email||tx.phone||tx.uid||'—';
     let actions='';
     if(tx.status==='pending'){
-      actions=`<button class="btn btn-g btn-sm" onclick="approveTx('${tx.id}','${id}',${tx.amount||0})">✓ Approve</button>
+      const credits = tx.credits !== undefined ? tx.credits : (tx.amount || 0);
+      actions=`<button class="btn btn-g btn-sm" onclick="approveTx('${tx.id}','${id}',${credits},${tx.amount||0})">✓ Approve</button>
                <button class="btn btn-r btn-sm" onclick="rejectTx('${tx.id}')">✗ Reject</button>`;
     } else {
       actions=`<span style="color:var(--muted);font-size:11px">${tx.status==='approved'?'✓ Done':'✗ Rejected'}</span>`;
@@ -1015,27 +1051,47 @@ function renderRecentTx(){
     :`<tr><td colspan="4"><div class="empty" style="padding:20px"><div class="e-icon">💳</div><p>No transactions</p></div></td></tr>`;
 }
 
-async function approveTx(txId, identifier, amount){
-  confirm2('Approve Payment',`Add ${amount} credits to "${identifier}"?\n\n⚠ Verify payment in UPI app first!`,async()=>{
+async function approveTx(txId, identifier, credits, amount){
+  const desc = (credits === 0 && amount >= 200) ? '1-Month Play Pass' : `${credits} credits`;
+  confirm2('Approve Payment',`Activate/Add "${desc}" for "${identifier}"?\n\n⚠ Verify payment in UPI app first!`,async()=>{
     try{
       await db.collection('transactions').doc(txId).update({status:'approved'});
-      // update user credits
+      
+      // Update user credits or subscription
       let snap;
       if(identifier.includes('@')) snap=await db.collection('users').where('email','==',identifier).limit(1).get();
       else snap=await db.collection('users').where('phone','==',identifier).limit(1).get();
+      
+      let userDocRef = null;
+      let userData = null;
+      
       if(!snap||snap.empty){
-        // try by uid
+        // Try by uid
         const uDoc=await db.collection('users').doc(identifier).get();
         if(uDoc.exists){
-          await uDoc.ref.update({credits:firebase.firestore.FieldValue.increment(amount)});
+          userDocRef = uDoc.ref;
+          userData = uDoc.data();
         } else {
-          toast('Approved','Transaction approved but user not found in DB — update credits manually','warn');
+          toast('Approved','Transaction approved but user not found in DB — update balance manually','warn');
           return;
         }
       } else {
-        await snap.docs[0].ref.update({credits:firebase.firestore.FieldValue.increment(amount)});
+        userDocRef = snap.docs[0].ref;
+        userData = snap.docs[0].data();
       }
-      toast('Approved ✓',`+${amount} CR credited to ${identifier}`,'success');
+      
+      if (userDocRef && userData) {
+        if (credits === 0 && amount >= 200) {
+          let currentExpiry = userData.subExpiry || 0;
+          let baseTime = Math.max(Date.now(), currentExpiry);
+          let newExpiry = baseTime + 30 * 24 * 60 * 60 * 1000;
+          await userDocRef.update({ subExpiry: newExpiry });
+          toast('Approved ✓', `Play Pass activated/extended for ${identifier}`, 'success');
+        } else {
+          await userDocRef.update({ credits: firebase.firestore.FieldValue.increment(credits) });
+          toast('Approved ✓', `+${credits} CR credited to ${identifier}`, 'success');
+        }
+      }
       loadUsers();
     }catch(e){toast('Error',e.message,'error');}
   });
@@ -1056,14 +1112,41 @@ async function approveAllPending(){
     for(const tx of pend){
       const id=tx.email||tx.phone||tx.uid;
       const amt=tx.amount||0;
+      const creds=tx.credits !== undefined ? tx.credits : amt;
       await db.collection('transactions').doc(tx.id).update({status:'approved'});
       if(id){
-        let snap;
         try{
+          let snap;
           if(id.includes('@')) snap=await db.collection('users').where('email','==',id).limit(1).get();
           else snap=await db.collection('users').where('phone','==',id).limit(1).get();
-          if(snap&&!snap.empty) await snap.docs[0].ref.update({credits:firebase.firestore.FieldValue.increment(amt)});
-        }catch{}
+          
+          let userDocRef = null;
+          let userData = null;
+          
+          if(snap && !snap.empty) {
+            userDocRef = snap.docs[0].ref;
+            userData = snap.docs[0].data();
+          } else {
+            const uDoc = await db.collection('users').doc(id).get();
+            if(uDoc.exists) {
+              userDocRef = uDoc.ref;
+              userData = uDoc.data();
+            }
+          }
+          
+          if(userDocRef && userData) {
+            if(creds === 0 && amt >= 200) {
+              let currentExpiry = userData.subExpiry || 0;
+              let baseTime = Math.max(Date.now(), currentExpiry);
+              let newExpiry = baseTime + 30 * 24 * 60 * 60 * 1000;
+              await userDocRef.update({ subExpiry: newExpiry });
+            } else {
+              await userDocRef.update({ credits: firebase.firestore.FieldValue.increment(creds) });
+            }
+          }
+        }catch(err){
+          console.warn("Error approving pending user " + id, err);
+        }
       }
       done++;
     }
@@ -1400,6 +1483,26 @@ function dangerDeleteAllTx(){
     allTx.forEach(t=>batch.delete(db.collection('transactions').doc(t.id)));
     await batch.commit();
     toast('Transactions Deleted',`${allTx.length} records removed`,'warn');
+  },true);
+}
+function dangerDeleteAllUsers(){
+  confirm2('⚠ DELETE ALL USERS',`Permanently delete ALL ${allUsers.length} user profiles. Cannot be undone.`,async()=>{
+    const batch=db.batch();
+    allUsers.forEach(u=>batch.delete(db.collection('users').doc(u.id)));
+    await batch.commit();
+    toast('Users Deleted',`${allUsers.length} profiles removed`,'warn');
+    loadUsers();
+  },true);
+}
+function dangerWipeAllData(){
+  confirm2('⚡ WIPE ALL DATA (STARTUP RESET)',`Permanently delete ALL users, transactions, and announcements. Config will persist.`,async()=>{
+    const batch=db.batch();
+    allUsers.forEach(u=>batch.delete(db.collection('users').doc(u.id)));
+    allTx.forEach(t=>batch.delete(db.collection('transactions').doc(t.id)));
+    batch.delete(db.collection('system').doc('announcement'));
+    await batch.commit();
+    toast('Startup Reset Done','Database has been completely wiped!','error');
+    loadUsers();
   },true);
 }
 

@@ -12,6 +12,14 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-analytics.js"></script>
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MMMZ7ZYWC9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-MMMZ7ZYWC9');
+    </script>
 </head>
 <body class="theme-dark">
     <div class="cyber-grid"></div>
@@ -29,6 +37,10 @@
             <div class="profile-row">
                 <span class="profile-label">👤 Nickname</span>
                 <input type="text" id="nicknameInput" class="profile-nickname-input" placeholder="Edit Nickname" maxlength="12" value="Player">
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">🎖️ Rank Badge</span>
+                <span id="profileRankBadge" class="profile-val">-</span>
             </div>
             <div class="profile-row">
                 <span class="profile-label">📧 Email</span>
@@ -72,9 +84,10 @@
             </div>
             <!-- Pending Payment Banner -->
             <div id="pendingPaymentBanner">⏳ <strong>Payment Pending</strong> — Credits will be added within 24 hours after admin approval.</div>
-            <div class="profile-buttons" style="grid-template-columns: 1fr 1fr;">
+            <div class="profile-buttons" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
                 <button class="profile-btn profile-btn-manage" onclick="openPayment()">Manage Balance</button>
                 <button class="profile-btn profile-btn-spin" id="lobbySpinBtn" onclick="openSpinModal()">Daily Spin</button>
+                <button class="profile-btn profile-btn-logout" onclick="logout()">Logout</button>
             </div>
         </div>
     </div>
@@ -91,14 +104,14 @@
                     <span class="tier-price">₹10</span>
                 </div>
                 
-                <div class="credit-tier" onclick="selectTier(this)" data-amount="50" data-price="45">
-                    <span class="tier-credits">50 Credits <span class="tier-badge" style="background: linear-gradient(135deg, #00b8ff, #00ff87);">10% OFF</span></span>
-                    <span class="tier-price">₹45</span>
+                <div class="credit-tier" onclick="selectTier(this)" data-amount="50" data-price="50">
+                    <span class="tier-credits">50 Credits <span class="tier-badge" style="background: linear-gradient(135deg, #00b8ff, #00ff87);">BEST VALUE</span></span>
+                    <span class="tier-price">₹50</span>
                 </div>
                 
-                <div class="credit-tier" onclick="selectTier(this)" data-amount="100" data-price="80">
-                    <span class="tier-credits">100 Credits <span class="tier-badge" style="background: linear-gradient(135deg, #ff007f, #00b8ff);">20% OFF</span></span>
-                    <span class="tier-price">₹80</span>
+                <div class="credit-tier" onclick="selectTier(this)" data-amount="100" data-price="100">
+                    <span class="tier-credits">100 Credits <span class="tier-badge" style="background: linear-gradient(135deg, #ff007f, #00b8ff);">TOP UP</span></span>
+                    <span class="tier-price">₹100</span>
                 </div>
 
                 <div class="credit-tier" onclick="selectTier(this)" data-amount="0" data-price="200" id="subTier">
@@ -125,17 +138,9 @@
                         <span>Product</span>
                         <span id="summaryPkg" style="color: white; font-weight: bold;">10 Credits</span>
                     </div>
-                    <div class="order-row">
-                        <span>Price</span>
-                        <span id="summarySubtotal">₹10.00</span>
-                    </div>
-                    <div class="order-row">
-                        <span>GST (18%)</span>
-                        <span id="summaryGst">₹1.80</span>
-                    </div>
                     <div class="order-row total">
-                        <span>Total to Pay</span>
-                        <span id="summaryTotal">₹11.80</span>
+                        <span>Total to Pay <span style="font-size:10px; color:#8a8ab0; font-weight:400;">(all taxes incl.)</span></span>
+                        <span id="summaryTotal">₹10</span>
                     </div>
                 </div>
                 
@@ -143,25 +148,51 @@
                 <button class="pay-cancel" onclick="goToPayStep(1)" style="border-radius: 40px;">Back</button>
             </div>
             
-            <!-- Step 3: Scan UPI QR -->
+            <!-- Step 3: Pay via UPI -->
             <div id="payStep3" class="payment-step" style="text-align: center;">
-                <h2 style="color: white; margin-bottom: 15px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.5px;">SCAN & PAY</h2>
-                <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Scan QR with PhonePe, GPay, Paytm, or FamPay to complete the payment.</p>
-                
-                <div style="background: white; padding: 15px; border-radius: 16px; display: inline-block; box-shadow: 0 0 25px rgba(255,255,255,0.05); margin-bottom: 15px;">
-                    <img id="upiQRCode" src="" alt="UPI QR Code" style="display: block; width: 180px; height: 180px;">
-                </div>
-                
-                <div style="font-size: 24px; font-weight: 800; color: #00ff87; margin-bottom: 15px;" id="upiAmountDisplay">₹11.80</div>
+                <h2 style="color: white; margin-bottom: 8px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.5px;">PAY VIA UPI</h2>
+                <p style="color: #8a8ab0; font-size: 13px; margin-bottom: 20px;">Open your UPI app or scan the QR code to pay.</p>
 
-                <div style="text-align: left; margin-bottom: 15px;">
-                    <div style="font-size: 11px; color: #8a8ab0; margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Enter UPI Transaction ID / UTR Number</div>
-                    <input type="text" id="userUpiTxnId" placeholder="e.g. 4028XXXXXXXX or UPI Ref No." style="width: 100%; border-radius: 8px; font-size: 13px; padding: 10px 12px; margin-bottom: 4px;">
-                    <p style="font-size: 10px; color: #ff007f;">* Required to verify and approve your payment.</p>
+                <div style="font-size: 28px; font-weight: 800; color: #00ff87; margin-bottom: 20px;" id="upiAmountDisplay">₹10</div>
+
+                <!-- Open UPI App Button -->
+                <a id="upiDeepLink" href="#" class="upi-open-app-btn" onclick="return true;">
+                    <span style="font-size: 20px;">📱</span> Open UPI App to Pay
+                </a>
+                <p style="color: #8a8ab0; font-size: 11px; margin: 10px 0 4px;">Opens PhonePe, GPay, Paytm, FamPay or any UPI app installed on your device.</p>
+
+                <!-- OR Divider -->
+                <div class="upi-or-divider">
+                    <span>OR SCAN QR</span>
                 </div>
-                
-                <button class="pay-btn" onclick="submitUPIPayment()">Submit for Verification</button>
-                <button class="pay-cancel" onclick="goToPayStep(2)" style="border-radius: 40px; margin-top: 8px;">Back</button>
+
+                <!-- Collapsible QR Code -->
+                <div id="upiQrSection" class="upi-qr-section">
+                    <div style="background: white; padding: 12px; border-radius: 14px; display: inline-block; box-shadow: 0 0 20px rgba(255,255,255,0.04);">
+                        <img id="upiQRCode" src="" alt="UPI QR Code" style="display: block; width: 160px; height: 160px;">
+                    </div>
+                    <p style="color: #555; font-size: 11px; margin-top: 8px;">Scan with any UPI app</p>
+                </div>
+
+                <!-- I Have Paid button -->
+                <button id="iHavePaidBtn" class="pay-btn upi-paid-btn" onclick="showTxnIdInput()">✅ I Have Paid</button>
+
+                <!-- Transaction ID Section (hidden initially) -->
+                <div id="txnIdSection" class="upi-txn-section" style="display: none;">
+                    <div class="upi-txn-header">
+                        <div style="font-size: 24px; margin-bottom: 6px;">✅</div>
+                        <div style="font-size: 14px; font-weight: 700; color: #00ff87; margin-bottom: 4px;">Payment Done?</div>
+                        <div style="font-size: 12px; color: #8a8ab0;">Enter the Transaction ID from your UPI app to verify.</div>
+                    </div>
+                    <div style="text-align: left; margin-top: 16px;">
+                        <div style="font-size: 11px; color: #8a8ab0; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">UPI Transaction ID / UTR Number</div>
+                        <input type="text" id="userUpiTxnId" placeholder="e.g. 4028XXXXXXXX or UPI Ref No." style="width: 100%; border-radius: 10px; font-size: 14px; padding: 12px 14px; margin-bottom: 4px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); color: white; font-family: 'Space Grotesk', monospace; letter-spacing: 0.5px; transition: border-color 0.3s;">
+                        <p style="font-size: 10px; color: #ff007f; margin-top: 2px;">* Required — find this in your UPI app's payment history.</p>
+                    </div>
+                    <button class="pay-btn" onclick="submitUPIPayment()" style="margin-top: 12px;">Submit for Verification</button>
+                </div>
+
+                <button class="pay-cancel" onclick="goToPayStep(2)" style="border-radius: 40px; margin-top: 12px;">Back</button>
             </div>
             
             <!-- Step 4: Success confirmation screen -->
@@ -183,7 +214,7 @@
                     </div>
                     <div class="order-row">
                         <span>Amount Paid</span>
-                        <span id="txnPrice" style="color: white; font-weight: bold;">₹11.80</span>
+                        <span id="txnPrice" style="color: white; font-weight: bold;">₹10</span>
                     </div>
                     <div class="order-row">
                         <span>Pending Credits</span>

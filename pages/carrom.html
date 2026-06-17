@@ -12,6 +12,14 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-analytics.js"></script>
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MMMZ7ZYWC9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-MMMZ7ZYWC9');
+    </script>
 </head>
 <body class="theme-dark">
     <div class="cyber-grid"></div>
@@ -121,7 +129,8 @@
     <script src="../js/shared.js"></script>
     <script src="../js/carrom.js"></script>
     <script>
-        // Init page from LocalStorage parameters
+        // Redirect since Carrom is temporarily under maintenance / coming soon
+        window.location.href = '../index.html';
         const mode = localStorage.getItem('activeGameMode') || 'ai';
         isAIGame = (mode === 'ai');
         isPassAndPlay = (mode === 'local');
